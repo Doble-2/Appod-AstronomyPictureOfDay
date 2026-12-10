@@ -62,15 +62,52 @@ String apodImageUrl(String url) {
   return proxiedImageUrl(url);
 }
 
+/// Resolves the best displayable image or thumbnail URL for an APOD record.
+///
+/// For videos, prefers YouTube static thumbnails or `thumbnail_url` extracted
+/// from `wp:featuredmedia`. Returns `null` when a video has no real thumbnail.
+String? apodMediaThumbnailUrl(Map? apod, {int? width}) {
+  if (apod == null) return null;
+  final url = (apod['url'] ?? '') as String;
+  final thumb = (apod['thumbnail_url'] ?? '') as String;
+  final isVideo = apod['media_type'] == 'video';
+  String? resolved;
+  if (isVideo) {
+    final yt = _youtubeVideoId(url);
+    if (yt != null) {
+      resolved = 'https://img.youtube.com/vi/$yt/hqdefault.jpg';
+    } else if (thumb.isNotEmpty) {
+      resolved = proxiedImageUrl(thumb);
+    }
+  } else if (url.isNotEmpty) {
+    resolved = apodImageUrl(url);
+  } else if (thumb.isNotEmpty) {
+    resolved = proxiedImageUrl(thumb);
+  }
+  if (resolved == null || resolved.isEmpty) return null;
+  if (width != null && resolved.contains('w=1280')) {
+    return resolved.replaceFirst('w=1280', 'w=$width');
+  }
+  return resolved;
+}
+
 String? _youtubeVideoId(String url) {
   final uri = Uri.tryParse(url);
   if (uri == null) return null;
-  if (uri.host.contains('youtube.com') || uri.host.contains('youtu.be')) {
-    final id = uri.pathSegments.isNotEmpty ? uri.pathSegments.last : null;
-    if (id != null && id.isNotEmpty && id != 'embed') {
-      return id;
+  if (uri.host.contains('youtu.be')) {
+    return uri.pathSegments.isNotEmpty ? uri.pathSegments.first : null;
+  }
+  if (uri.host.contains('youtube.com')) {
+    final v = uri.queryParameters['v'];
+    if (v != null && v.isNotEmpty) return v;
+    final embedIdx = uri.pathSegments.indexOf('embed');
+    if (embedIdx != -1 && uri.pathSegments.length > embedIdx + 1) {
+      return uri.pathSegments[embedIdx + 1];
     }
-    return uri.queryParameters['v'];
+    final shortsIdx = uri.pathSegments.indexOf('shorts');
+    if (shortsIdx != -1 && uri.pathSegments.length > shortsIdx + 1) {
+      return uri.pathSegments[shortsIdx + 1];
+    }
   }
   return null;
 }

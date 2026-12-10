@@ -1,10 +1,23 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nasa_apod/data/nasa_site.dart';
+import 'package:nasa_apod/utils/image_proxy.dart';
 
-Map<String, dynamic> article(String title, String content, {String date = '2026-10-26T00:05:00'}) => {
+Map<String, dynamic> article(
+  String title,
+  String content, {
+  String date = '2026-10-26T00:05:00',
+  String? featuredUrl,
+}) =>
+    {
       'date': date,
       'title': {'rendered': title},
       'content': {'rendered': content},
+      if (featuredUrl != null)
+        '_embedded': {
+          'wp:featuredmedia': [
+            {'source_url': featuredUrl},
+          ],
+        },
     };
 
 void main() {
@@ -89,5 +102,60 @@ void main() {
   test('ignores articles that are not APOD, or have nothing to show', () {
     expect(parseApodArticle(article('Hubble Sees a Galaxy', '<img src="$assets/a.jpg">')), isNull);
     expect(parseApodArticle(article('APOD: 2026 May 1 &#8211; Empty', '<p>No media</p>')), isNull);
+  });
+
+  test('strips colon-delimited APOD date prefix without breaking inner colons', () {
+    final day = parseApodArticle(article(
+      'APOD: 2026 December 6: Parker: Sounds of the Solar Wind',
+      '<video><source src="$assets/2026/december/SolarWindSounds_Parker.mp4" type="video/mp4"></video>',
+      featuredUrl: 'https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2026/december/SolarWindSounds_Parker_first_frame.jpg',
+    ))!;
+    expect(day['title'], 'Parker: Sounds of the Solar Wind');
+    expect(day['media_type'], 'video');
+    expect(
+      day['thumbnail_url'],
+      'https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2026/december/SolarWindSounds_Parker_first_frame.jpg?w=1280&fit=clip',
+    );
+  });
+
+  test('ignores generic NASA news fallback thumbnail on featuredmedia', () {
+    final day = parseApodArticle(article(
+      'APOD: 1999 December 5 &#8211; Rhea: Saturns Second Largest Moon',
+      '<a href="$assets/1999/december/rhea2_vg2_big.gif"><img src="$assets/1999/december/rhea2_vg2_big.gif"></a>',
+      featuredUrl: 'https://assets.science.nasa.gov/dynamicimage/assets/science/astro/programs/cosmic-origins/images/misc/news-thumbnail.png',
+    ))!;
+    expect(day.containsKey('thumbnail_url'), isFalse);
+  });
+
+  test('apodMediaThumbnailUrl resolves images, YouTube watch/embed URLs, and video thumbnails', () {
+    expect(
+      apodMediaThumbnailUrl({
+        'media_type': 'image',
+        'url': 'https://assets.science.nasa.gov/dynamicimage/x/a.jpg?w=1280&fit=clip',
+      }, width: 640),
+      'https://assets.science.nasa.gov/dynamicimage/x/a.jpg?w=640&fit=clip',
+    );
+    expect(
+      apodMediaThumbnailUrl({
+        'media_type': 'video',
+        'url': 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      }),
+      'https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+    );
+    expect(
+      apodMediaThumbnailUrl({
+        'media_type': 'video',
+        'url': 'https://assets.science.nasa.gov/content/dam/video.mp4',
+        'thumbnail_url': 'https://assets.science.nasa.gov/dynamicimage/thumb.jpg?w=1280&fit=clip',
+      }, width: 320),
+      'https://assets.science.nasa.gov/dynamicimage/thumb.jpg?w=320&fit=clip',
+    );
+    expect(
+      apodMediaThumbnailUrl({
+        'media_type': 'video',
+        'url': 'https://player.vimeo.com/video/12345',
+      }),
+      isNull,
+    );
   });
 }

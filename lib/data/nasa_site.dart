@@ -24,7 +24,12 @@ class NasaSiteSource {
     final found = _forDate(byDate, date);
     if (found != null) return found;
     for (final term in apodSearchTerms(day)) {
-      final bySearch = await _request({'search': term, 'per_page': '20', '_fields': 'date,title,content'});
+      final bySearch = await _request({
+        'search': term,
+        'per_page': '20',
+        '_embed': 'wp:featuredmedia',
+        '_fields': 'date,title,content,_links,_embedded',
+      });
       final match = _forDate(bySearch, date);
       if (match != null) return match;
     }
@@ -46,7 +51,8 @@ class NasaSiteSource {
       'after': '${_iso(DateTime(start.year, start.month, start.day - 1))}T23:59:59',
       'before': '${_iso(end)}T23:59:59',
       'per_page': '$perPage',
-      '_fields': 'date,title,content',
+      '_embed': 'wp:featuredmedia',
+      '_fields': 'date,title,content,_links,_embedded',
     });
   }
 
@@ -101,12 +107,17 @@ Map<String, dynamic>? parseApodArticle(Map<String, dynamic> article) {
 
   final result = <String, dynamic>{
     'date': date.substring(0, 10),
-    'title': rawTitle.replaceFirst(RegExp(r'^APOD:\s*.*?\s[–—-]\s'), ''),
+    'title': rawTitle.replaceFirst(
+      RegExp(r'^APOD:\s*(?:\d{4}\s+[A-Za-z]+\s+\d{1,2}\s*(?:[–—-]|:)\s*|.*?\s[–—-]\s)'),
+      '',
+    ),
     'explanation': _explanation(html),
     'service_version': 'site',
   };
   final credit = _credit(html);
   if (credit != null) result['copyright'] = credit;
+  final featured = _featuredThumbnail(article);
+  if (featured != null) result['thumbnail_url'] = featured;
 
   final linkedImage = RegExp(r'''<a\s[^>]*href="([^"]+)"[^>]*>\s*<img\s[^>]*src="([^"]+)"''').firstMatch(html);
   final anyImage = RegExp(r'''<img\s[^>]*src="(https://assets\.science\.nasa\.gov/[^"]+)"''').firstMatch(html);
@@ -140,6 +151,21 @@ String? _credit(String html) {
   if (match == null) return null;
   final credit = _text(match.group(1)!).replaceFirst(RegExp(r'^.{0,30}Credit[^:]*:\s*'), '');
   return credit.isEmpty ? null : credit;
+}
+
+String? _featuredThumbnail(Map<String, dynamic> article) {
+  final embedded = article['_embedded'];
+  if (embedded is! Map) return null;
+  final media = embedded['wp:featuredmedia'];
+  if (media is! List || media.isEmpty) return null;
+  final first = media.first;
+  if (first is! Map) return null;
+  final sourceUrl = first['source_url'];
+  if (sourceUrl is! String || sourceUrl.isEmpty) return null;
+  final clean = _text(sourceUrl).split('?').first;
+  if (!clean.startsWith('https://assets.science.nasa.gov/')) return null;
+  if (clean.contains('/misc/news-thumbnail.')) return null;
+  return resizableImageUrl(clean);
 }
 
 /// Plain text from a piece of HTML.

@@ -352,4 +352,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get seeThisDay => 'See this day';
+
+  @override
+  String get brandTagline => 'The universe, one day at a time.';
+
+  @override
+  String get favoritesSubtitle => 'Moments of the universe you chose to keep.';
+
+  @override
+  String get archiveSubtitle =>
+      'Astronomy Picture of the Day · Archive since 1995';
+
+  @override
+  String get videoPlayHint => 'Video · Play';
+
+  @override
+  String get openObservation => 'Open observation';
+
+  @override
+  String get fullResolution => 'Full resolution';
 }

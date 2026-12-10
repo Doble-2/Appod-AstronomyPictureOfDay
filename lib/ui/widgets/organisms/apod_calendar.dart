@@ -4,10 +4,15 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:nasa_apod/data/apod_cache.dart';
 import 'package:nasa_apod/data/nasa.dart';
 import 'package:nasa_apod/l10n/app_localizations.dart';
+import 'package:nasa_apod/ui/brand/solar_trajectory.dart';
 import 'package:nasa_apod/ui/theme/app_theme.dart';
+import 'package:nasa_apod/ui/theme/app_tokens.dart';
+import 'package:nasa_apod/ui/widgets/app_icons.dart';
 import 'package:nasa_apod/ui/widgets/common.dart';
+import 'package:nasa_apod/ui/widgets/organisms/solar_index.dart';
 import 'package:nasa_apod/utils/apod_dates.dart';
 import 'package:nasa_apod/utils/image_proxy.dart';
 
@@ -55,6 +60,7 @@ class _CalendarSheetState extends State<_CalendarSheet> {
   late int _page;
   late PageController _pages;
   late _Mode _mode;
+  ScrollController? _yearController;
   int _year = 2000;
 
   int _monthIndex(DateTime d) => (d.year - _first.year) * 12 + d.month - _first.month;
@@ -78,6 +84,7 @@ class _CalendarSheetState extends State<_CalendarSheet> {
   @override
   void dispose() {
     _pages.dispose();
+    _yearController?.dispose();
     super.dispose();
   }
 
@@ -105,7 +112,10 @@ class _CalendarSheetState extends State<_CalendarSheet> {
     }
   }
 
-  Map<String, dynamic>? _dayData(DateTime d) => _months[_monthKey(d)]?[_isoFormat.format(d)];
+  Map<String, dynamic>? _dayData(DateTime d) {
+    final iso = _isoFormat.format(d);
+    return _months[_monthKey(d)]?[iso] ?? ApodCache.instance.get(iso);
+  }
 
   void _goTo(DateTime day) {
     final target = _clamp(day);
@@ -135,6 +145,10 @@ class _CalendarSheetState extends State<_CalendarSheet> {
 
   void _setMode(_Mode mode) {
     HapticFeedback.selectionClick();
+    if (mode == _Mode.years && _yearController != null && !_yearController!.hasClients) {
+      _yearController!.dispose();
+      _yearController = null;
+    }
     if (mode == _Mode.days && _mode != _Mode.days) {
       // The month grid was off screen; rebuild it on the current month.
       _pages.dispose();
@@ -162,65 +176,72 @@ class _CalendarSheetState extends State<_CalendarSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final dark = scheme.brightness == Brightness.dark;
+    final tokens = context.tokens;
     final media = MediaQuery.of(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: dark ? const Color(0xFF12151B) : Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet)),
-        border: Border(top: BorderSide(color: (dark ? Colors.white : Colors.black).withValues(alpha: 0.08))),
-      ),
-      padding: EdgeInsets.fromLTRB(18, 10, 18, 16 + media.padding.bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Center(
-            child: Container(
-              width: 40,
-              height: 5,
-              decoration: BoxDecoration(color: scheme.onSurface.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(AppTheme.radiusPill)),
-            ),
-          ),
-          const SizedBox(height: 14),
-          _header(context),
-          const SizedBox(height: 14),
-          LayoutBuilder(
-            builder: (context, box) {
-              const gap = 6.0;
-              final cell = (box.maxWidth - 6 * gap) / 7;
-              final height = 24 + 6 * cell + 5 * gap;
-              return SizedBox(
-                height: height,
-                child: AnimatedSwitcher(
-                  duration: reduceMotion(context) ? Duration.zero : const Duration(milliseconds: 220),
-                  switchInCurve: _ease,
-                  transitionBuilder: (child, animation) => FadeTransition(
-                    opacity: animation,
-                    child: ScaleTransition(scale: Tween(begin: 0.97, end: 1.0).animate(animation), child: child),
-                  ),
-                  child: switch (_mode) {
-                    _Mode.days => KeyedSubtree(key: const ValueKey('days'), child: _daysView(context, cell, gap)),
-                    _Mode.years => KeyedSubtree(key: const ValueKey('years'), child: _yearsView(context, height)),
-                    _Mode.months => KeyedSubtree(key: ValueKey('months-$_year'), child: _monthsView(context)),
-                  },
+    final calm = reduceMotion(context);
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet)),
+      child: Container(
+        decoration: BoxDecoration(
+          color: tokens.surface,
+          border: Border(top: BorderSide(color: tokens.border)),
+        ),
+        padding: EdgeInsets.fromLTRB(18, 10, 18, 16 + media.padding.bottom),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 3,
+                  decoration: BoxDecoration(color: tokens.hairlineHi, borderRadius: BorderRadius.circular(AppTheme.radiusPill)),
                 ),
-              );
-            },
+              ),
+              const SizedBox(height: 14),
+              _header(context),
+              const SizedBox(height: 14),
+              LayoutBuilder(
+                builder: (context, box) {
+                  const gap = 6.0;
+                  final cell = (box.maxWidth - 6 * gap) / 7;
+                  final height = 24 + 6 * cell + 5 * gap;
+                  return SizedBox(
+                    height: height,
+                    child: AnimatedSwitcher(
+                      duration: calm ? Duration.zero : const Duration(milliseconds: 220),
+                      switchInCurve: _ease,
+                      transitionBuilder: (child, animation) => FadeTransition(
+                        opacity: animation,
+                        child: ScaleTransition(scale: Tween(begin: 0.97, end: 1.0).animate(animation), child: child),
+                      ),
+                      child: switch (_mode) {
+                        _Mode.days => KeyedSubtree(key: const ValueKey('days'), child: _daysView(context, cell, gap)),
+                        _Mode.years => KeyedSubtree(key: const ValueKey('years'), child: _yearsView(context, height)),
+                        _Mode.months => KeyedSubtree(key: ValueKey('months-$_year'), child: _monthsView(context)),
+                      },
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 16),
+              _footer(context),
+            ],
           ),
-          const SizedBox(height: 16),
-          _footer(context),
-        ],
+        ),
       ),
     );
   }
 
+  Future<void> _openSolarIndex() async {
+    final picked = await showSolarIndex(context, selectedDate: _selected);
+    if (picked != null && mounted) _goTo(picked);
+  }
+
   Widget _header(BuildContext context) {
     final i10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final tokens = context.tokens;
     final locale = Localizations.localeOf(context).languageCode;
     final month = _monthAt(_page);
     final label = switch (_mode) {
@@ -228,13 +249,64 @@ class _CalendarSheetState extends State<_CalendarSheet> {
       _Mode.years => i10n.chooseYear,
       _Mode.months => '$_year',
     };
+    final isEs = locale == 'es';
+    final solarIndexText = isEs ? 'Índice Solar' : 'Solar Index';
+    void toggleMode() => _setMode(_mode == _Mode.days ? _Mode.years : _Mode.days);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(widget.title ?? i10n.chooseDate, style: theme.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant)),
-        const SizedBox(height: 2),
-        SizedBox(
-          height: 44,
+        Row(
+          children: [
+            SolarTrajectoryIndicator(
+              size: 18,
+              mode: SolarTrajectoryMode.daily,
+              date: _selected,
+              solarGradient: false,
+              trackColor: tokens.textMuted,
+              dotColor: tokens.accentLabel,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                (widget.title ?? i10n.chooseDate).toUpperCase(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTheme.monoStyle(context, size: 10.5, color: tokens.textMuted, letterSpacing: 0.9),
+              ),
+            ),
+            Semantics(
+              button: true,
+              label: solarIndexText,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+                onTap: _openSolarIndex,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AppIconGlyph(AppGlyph.solarOrbit, size: 13, color: tokens.accentLabel),
+                      const SizedBox(width: 5),
+                      Text(
+                        solarIndexText.toUpperCase(),
+                        style: AppTheme.monoStyle(
+                          context,
+                          size: 10.5,
+                          color: tokens.accentLabel,
+                          letterSpacing: 0.7,
+                          weight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
           child: Row(
             children: [
               Expanded(
@@ -244,9 +316,10 @@ class _CalendarSheetState extends State<_CalendarSheet> {
                     button: true,
                     label: _mode == _Mode.days ? '$label ${month.year}. ${i10n.chooseYear}' : label,
                     excludeSemantics: true,
+                    onTap: toggleMode,
                     child: InkWell(
                       borderRadius: BorderRadius.circular(AppTheme.radiusMark),
-                      onTap: () => _setMode(_mode == _Mode.days ? _Mode.years : _Mode.days),
+                      onTap: toggleMode,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4),
                         child: Row(
@@ -257,19 +330,19 @@ class _CalendarSheetState extends State<_CalendarSheet> {
                                 TextSpan(children: [
                                   TextSpan(text: label),
                                   // The year sits beside the month, quieter, so both fit.
-                                  if (_mode == _Mode.days) TextSpan(text: ' ${month.year}', style: TextStyle(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w500)),
+                                  if (_mode == _Mode.days) TextSpan(text: ' ${month.year}', style: TextStyle(color: tokens.textMuted)),
                                 ]),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700, fontFeatures: AppTheme.tabular),
+                                style: AppTheme.editorialDisplay(context, size: 30, color: tokens.text, height: 1.08),
                               ),
                             ),
                             const SizedBox(width: 4),
                             AnimatedRotation(
                               turns: _mode == _Mode.days ? 0 : 0.5,
-                              duration: const Duration(milliseconds: 220),
+                              duration: reduceMotion(context) ? Duration.zero : const Duration(milliseconds: 220),
                               curve: _ease,
-                              child: Icon(Icons.expand_more_rounded, color: scheme.primary),
+                              child: Icon(Icons.expand_more_rounded, color: tokens.textMuted),
                             ),
                           ],
                         ),
@@ -289,7 +362,7 @@ class _CalendarSheetState extends State<_CalendarSheet> {
         const SizedBox(height: 12),
         // The shortcuts keep their room in every view, so the sheet never jumps.
         SizedBox(
-          height: 34,
+          height: 44,
           child: _mode != _Mode.days
               ? null
               : ListView(
@@ -393,9 +466,9 @@ class _CalendarSheetState extends State<_CalendarSheet> {
     const rowHeight = 52.0;
     final index = years.indexOf(_year);
     // Opens with the current year in view, roughly in the middle.
-    final controller = ScrollController(initialScrollOffset: max(0, (index ~/ 4) * rowHeight - height / 2 + rowHeight));
+    _yearController ??= ScrollController(initialScrollOffset: max(0, (index ~/ 4) * rowHeight - height / 2 + rowHeight));
     return GridView.builder(
-      controller: controller,
+      controller: _yearController,
       padding: EdgeInsets.zero,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 4, mainAxisExtent: rowHeight - 8, mainAxisSpacing: 8, crossAxisSpacing: 8),
       itemCount: years.length,
@@ -425,71 +498,109 @@ class _CalendarSheetState extends State<_CalendarSheet> {
   Widget _footer(BuildContext context) {
     final i10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final tokens = context.tokens;
     final scheme = theme.colorScheme;
     final locale = Localizations.localeOf(context).languageCode;
+    final calm = reduceMotion(context);
     final data = _dayData(_selected);
     final thumb = _thumbUrl(data, 200);
-    return Row(
+    final isVideo = data?['media_type'] == 'video';
+    final isLoading = data == null && _loading.contains(_monthKey(_selected));
+    final preview = Row(
       children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(AppTheme.radiusMark),
+          child: SizedBox(
+            width: 52,
+            height: 52,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (thumb == null)
+                  ColoredBox(
+                    color: scheme.onSurface.withValues(alpha: 0.06),
+                    child: Icon(isVideo ? Icons.play_circle_outline_rounded : Icons.image_outlined, color: scheme.onSurfaceVariant),
+                  )
+                else ...[
+                  _calendarThumb(thumb, width: 200, fadeIn: calm ? Duration.zero : const Duration(milliseconds: 200)),
+                  if (isVideo)
+                    const Center(child: Icon(Icons.play_circle_outline_rounded, color: Colors.white, size: 22, shadows: [Shadow(blurRadius: 8)])),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
         Expanded(
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppTheme.radiusMark),
-                child: SizedBox(
-                  width: 52,
-                  height: 52,
-                  child: thumb == null
-                      ? ColoredBox(color: scheme.onSurface.withValues(alpha: 0.06), child: Icon(Icons.image_outlined, color: scheme.onSurfaceVariant))
-                      : CachedNetworkImage(imageUrl: thumb, fit: BoxFit.cover, memCacheWidth: 200, fadeInDuration: const Duration(milliseconds: 200)),
+              Text(shortDate(_isoFormat.format(_selected), locale),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontUI,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                    fontFeatures: AppTheme.tabular,
+                    color: tokens.accentLabel,
+                  )),
+              const SizedBox(height: 2),
+              AnimatedSwitcher(
+                duration: calm ? Duration.zero : const Duration(milliseconds: 180),
+                layoutBuilder: (currentChild, previousChildren) => Stack(
+                  alignment: Alignment.centerLeft,
+                  children: [...previousChildren, if (currentChild != null) currentChild],
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(shortDate(_isoFormat.format(_selected), locale),
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.labelMedium?.copyWith(color: scheme.primary, fontFeatures: AppTheme.tabular)),
-                    const SizedBox(height: 2),
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 180),
-                      child: Text(
+                child: isLoading
+                    ? const SizedBox(
+                        key: ValueKey('loading-title'),
+                        width: 140,
+                        child: Skeleton(height: 14, radius: AppTheme.radiusMark),
+                      )
+                    : Text(
                         '${data?['title'] ?? ''}',
                         key: ValueKey(data?['title']),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700, height: 1.2),
+                        style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600, height: 1.2),
                       ),
-                    ),
-                  ],
-                ),
               ),
             ],
           ),
         ),
-        const SizedBox(width: 12),
-        FilledButton(
-          onPressed: () {
-            HapticFeedback.lightImpact();
-            Navigator.of(context).pop(_selected);
-          },
-          style: FilledButton.styleFrom(minimumSize: const Size(0, 52), padding: const EdgeInsets.symmetric(horizontal: 22)),
-          child: Text(i10n.seeThisDay, style: const TextStyle(fontWeight: FontWeight.w700)),
-        ),
       ],
+    );
+    final button = FilledButton(
+      onPressed: () {
+        HapticFeedback.lightImpact();
+        Navigator.of(context).pop(_selected);
+      },
+      style: FilledButton.styleFrom(minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 20)),
+      child: Text(i10n.seeThisDay, style: const TextStyle(fontWeight: FontWeight.w600)),
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        final stackFooter = box.maxWidth < 340 || MediaQuery.textScalerOf(context).scale(1) > 1.15;
+        if (stackFooter) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [preview, const SizedBox(height: 12), button],
+          );
+        }
+        return Row(
+          children: [Expanded(child: preview), const SizedBox(width: 12), button],
+        );
+      },
     );
   }
 }
 
-String? _thumbUrl(Map<String, dynamic>? data, int width) {
-  if (data == null || data['media_type'] != 'image' || data['url'] is! String) return null;
-  final url = apodImageUrl(data['url'] as String);
-  return url.contains('w=1280') ? url.replaceFirst('w=1280', 'w=$width') : url;
-}
+String? _thumbUrl(Map<String, dynamic>? data, int width) =>
+    apodMediaThumbnailUrl(data, width: width);
 
-class _DayCell extends StatelessWidget {
+class _DayCell extends StatefulWidget {
   final int day;
   final String label;
   final Map<String, dynamic>? data;
@@ -500,12 +611,24 @@ class _DayCell extends StatelessWidget {
   const _DayCell({required this.day, required this.label, required this.data, required this.enabled, required this.selected, required this.today, required this.onTap});
 
   @override
+  State<_DayCell> createState() => _DayCellState();
+}
+
+class _DayCellState extends State<_DayCell> {
+  bool _focused = false;
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final thumb = enabled ? _thumbUrl(data, 160) : null;
+    final calm = reduceMotion(context);
+    final enabled = widget.enabled;
+    final selected = widget.selected;
+    final today = widget.today;
+    final thumb = enabled ? _thumbUrl(widget.data, 160) : null;
+    final isVideo = enabled && widget.data?['media_type'] == 'video';
     final number = Text(
-      '$day',
+      '${widget.day}',
       style: theme.textTheme.labelLarge?.copyWith(
         fontWeight: selected || today ? FontWeight.w800 : FontWeight.w600,
         fontFeatures: AppTheme.tabular,
@@ -517,42 +640,85 @@ class _DayCell extends StatelessWidget {
       button: enabled,
       selected: selected,
       enabled: enabled,
-      label: label,
+      label: widget.label,
       excludeSemantics: true,
-      child: GestureDetector(
-        onTap: enabled ? onTap : null,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          curve: _ease,
-          padding: EdgeInsets.all(selected ? 2.5 : 0),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: selected
-                ? Border.all(color: scheme.primary, width: 2.5)
-                : today
-                    ? Border.all(color: scheme.onSurface.withValues(alpha: 0.55), width: 1.5)
-                    : null,
+      onTap: enabled ? widget.onTap : null,
+      child: FocusableActionDetector(
+        enabled: enabled,
+        mouseCursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
+        onShowFocusHighlight: (focused) {
+          if (_focused != focused) setState(() => _focused = focused);
+        },
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              if (enabled) widget.onTap();
+              return null;
+            },
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(selected ? 7 : 10.5),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                ColoredBox(color: enabled ? scheme.onSurface.withValues(alpha: 0.05) : Colors.transparent),
-                if (thumb != null) ...[
-                  CachedNetworkImage(imageUrl: thumb, fit: BoxFit.cover, memCacheWidth: 160, fadeInDuration: const Duration(milliseconds: 250), errorWidget: (_, __, ___) => const SizedBox.shrink()),
-                  const DecoratedBox(
-                    decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x14000000), Color(0x8C000000)])),
-                  ),
+        },
+        child: GestureDetector(
+          onTap: enabled ? widget.onTap : null,
+          child: AnimatedContainer(
+            duration: calm ? Duration.zero : const Duration(milliseconds: 200),
+            curve: _ease,
+            padding: EdgeInsets.all(selected ? 2.5 : (_focused ? 2 : 0)),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppTheme.radiusMark),
+              border: selected
+                  ? Border.all(color: scheme.primary, width: 2)
+                  : _focused
+                      ? Border.all(color: scheme.primary, width: 2)
+                      : today
+                          ? Border.all(color: scheme.onSurface.withValues(alpha: 0.45), width: 1)
+                          : null,
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(selected || _focused ? 0.0 : AppTheme.radiusMark),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ColoredBox(color: enabled ? scheme.onSurface.withValues(alpha: 0.05) : Colors.transparent),
+                  if (thumb != null) ...[
+                    _calendarThumb(thumb, width: 160, fadeIn: calm ? Duration.zero : const Duration(milliseconds: 250)),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x14000000), Color(0x8C000000)])),
+                    ),
+                  ],
+                  Center(child: number),
+                  if (isVideo)
+                    Positioned(
+                      right: 3,
+                      bottom: 3,
+                      child: Icon(
+                        Icons.play_circle_filled_rounded,
+                        size: 11,
+                        color: thumb != null ? Colors.white.withValues(alpha: 0.9) : scheme.onSurfaceVariant,
+                        shadows: thumb != null ? const [Shadow(blurRadius: 4)] : null,
+                      ),
+                    ),
                 ],
-                Center(child: number),
-              ],
+              ),
             ),
           ),
         ),
       ),
     );
   }
+}
+
+Widget _calendarThumb(String url, {required int width, required Duration fadeIn}) {
+  final override = ApodImage.overrideProviderFor(url);
+  if (override != null) {
+    return Image(image: override, fit: BoxFit.cover);
+  }
+  return CachedNetworkImage(
+    imageUrl: url,
+    fit: BoxFit.cover,
+    memCacheWidth: width,
+    fadeInDuration: fadeIn,
+    errorWidget: (_, __, ___) => const SizedBox.shrink(),
+  );
 }
 
 class _RoundButton extends StatelessWidget {
@@ -563,24 +729,33 @@ class _RoundButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final tokens = context.tokens;
+    final activate = onTap == null
+        ? null
+        : () {
+            HapticFeedback.selectionClick();
+            onTap!();
+          };
     return Semantics(
       button: true,
       enabled: onTap != null,
       label: tooltip,
       excludeSemantics: true,
+      onTap: activate,
       child: Material(
-        color: scheme.onSurface.withValues(alpha: 0.06),
-        shape: const CircleBorder(),
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
         child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap == null
-              ? null
-              : () {
-                  HapticFeedback.selectionClick();
-                  onTap!();
-                },
-          child: SizedBox(width: 44, height: 44, child: Icon(icon, color: onTap == null ? scheme.onSurface.withValues(alpha: 0.25) : scheme.onSurface)),
+          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+          onTap: activate,
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Icon(
+              icon,
+              color: onTap == null ? tokens.textMuted.withValues(alpha: 0.3) : tokens.text,
+            ),
+          ),
         ),
       ),
     );
@@ -596,22 +771,25 @@ class _QuickChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final tokens = context.tokens;
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: Material(
-        color: scheme.primary.withValues(alpha: 0.12),
-        shape: const StadiumBorder(),
+        color: tokens.surfaceRaised,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+          side: BorderSide(color: tokens.border),
+        ),
         child: InkWell(
-          customBorder: const StadiumBorder(),
+          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Row(
               children: [
-                Icon(icon, size: 16, color: scheme.primary),
+                Icon(icon, size: 15, color: tokens.textMuted),
                 const SizedBox(width: 6),
-                Text(label, style: theme.textTheme.labelMedium?.copyWith(color: scheme.primary, fontWeight: FontWeight.w700)),
+                Text(label, style: theme.textTheme.labelMedium?.copyWith(color: tokens.text, fontWeight: FontWeight.w500)),
               ],
             ),
           ),
@@ -630,11 +808,14 @@ class _PickChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final tokens = context.tokens;
     final enabled = onTap != null;
     return Material(
-      color: selected ? scheme.primary : scheme.onSurface.withValues(alpha: 0.06),
-      borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+      color: selected ? tokens.actionSubtle : tokens.surfaceRaised,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+        side: BorderSide(color: selected ? tokens.action : tokens.border),
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(AppTheme.radiusControl),
         onTap: onTap,
@@ -642,9 +823,9 @@ class _PickChip extends StatelessWidget {
           child: Text(
             label,
             style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
               fontFeatures: AppTheme.tabular,
-              color: selected ? scheme.onPrimary : (enabled ? scheme.onSurface : scheme.onSurface.withValues(alpha: 0.25)),
+              color: selected ? tokens.onActionSubtle : (enabled ? tokens.text : tokens.textMuted.withValues(alpha: 0.35)),
             ),
           ),
         ),

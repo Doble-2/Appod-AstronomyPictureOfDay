@@ -5,7 +5,7 @@ Appod's identity in a showcase-level app. The source of truth is `lib/ui/theme/a
 ## Identity
 
 - Logo next to the APPOD wordmark in the Nasa font.
-- Blue accent: `#5E9EFF` on dark, `#1A73E8` on light. Backgrounds: `#0A0C10` on dark, `#F6F8FC` on light.
+- Blue accent: `#5E9EFF` on dark, `#1669D6` on light. Backgrounds: `#0A0C10` on dark, `#F6F8FC` on light.
 - Brand gradient `#3391FF` to `#00C6B5`, only on the splash screen.
 
 ## Type

@@ -124,5 +124,11 @@
   "nextMonth": "Next month",
   "oneYearAgo": "A year ago",
   "randomDay": "Surprise me",
-  "seeThisDay": "See this day"
+  "seeThisDay": "See this day",
+  "brandTagline": "The universe, one day at a time.",
+  "favoritesSubtitle": "Moments of the universe you chose to keep.",
+  "archiveSubtitle": "Astronomy Picture of the Day · Archive since 1995",
+  "videoPlayHint": "Video · Play",
+  "openObservation": "Open observation",
+  "fullResolution": "Full resolution"
 }

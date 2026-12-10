@@ -57,6 +57,9 @@ class ApodCache {
   /// The newest saved day, to show when NASA can't be reached.
   String? get latestDate => _days.isEmpty ? null : _days.keys.reduce((a, b) => a.compareTo(b) > 0 ? a : b);
 
+  /// Real archive dates already visited and cached locally.
+  List<String> get cachedDates => List.unmodifiable(_days.keys);
+
   /// Past days with no article, remembered until the app closes to save lookups.
   bool isMissing(String date) => _missing.contains(date);
   void markMissing(String date) => _missing.add(date);

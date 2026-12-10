@@ -29,6 +29,8 @@ class ApodState {
   this.errorCode,
   }) : date = _limitToToday(date);
 
+  static const _unset = Object();
+
   ApodState copyWith({
     ApodStatus? status,
     Map<String, dynamic>? apodData,
@@ -37,8 +39,8 @@ class ApodState {
     List? favoriteApodData,
     ApodStatus? favoriteApodStatus,
     String? date,
-    String? errorMessage,
-    int? errorCode,
+    Object? errorMessage = _unset,
+    Object? errorCode = _unset,
   }) {
     return ApodState(
       status: status ?? this.status,
@@ -48,8 +50,11 @@ class ApodState {
       favoriteApodData: favoriteApodData ?? this.favoriteApodData,
       favoriteApodStatus: favoriteApodStatus ?? this.favoriteApodStatus,
       date: date ?? this.date,
-      errorMessage: errorMessage ?? this.errorMessage,
-      errorCode: errorCode ?? this.errorCode,
+      errorMessage: identical(errorMessage, _unset)
+          ? this.errorMessage
+          : errorMessage as String?,
+      errorCode:
+          identical(errorCode, _unset) ? this.errorCode : errorCode as int?,
     );
   }
 
@@ -173,6 +178,8 @@ class ApodBloc extends Bloc<ApodEvent, ApodState> {
         emit(state.copyWith(
           multipleApodData: multipleApodData,
           multiplestatus: ApodStatus.success,
+          errorMessage: null,
+          errorCode: null,
         ));
       } catch (error) {
         final err = friendlyError(error);
@@ -191,6 +198,8 @@ class ApodBloc extends Bloc<ApodEvent, ApodState> {
         emit(state.copyWith(
           favoriteApodData: favorites,
           favoriteApodStatus: ApodStatus.success,
+          errorMessage: null,
+          errorCode: null,
         ));
       } catch (error) {
         final err = friendlyError(error);
@@ -221,6 +230,8 @@ class ApodBloc extends Bloc<ApodEvent, ApodState> {
           apodData: apodData,
           multiplestatus: ApodStatus.success,
           multipleApodData: multipleApodData,
+          errorMessage: null,
+          errorCode: null,
         ));
       } catch (error) {
         final err = friendlyError(error);
@@ -270,6 +281,8 @@ class ApodBloc extends Bloc<ApodEvent, ApodState> {
           apodData: apodData,
           multiplestatus: ApodStatus.success,
           multipleApodData: multipleApodData,
+          errorMessage: null,
+          errorCode: null,
         ));
       } catch (error) {
         final err = friendlyError(error);

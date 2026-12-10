@@ -358,4 +358,24 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get seeThisDay => 'Ver este día';
+
+  @override
+  String get brandTagline => 'El universo, un día a la vez.';
+
+  @override
+  String get favoritesSubtitle =>
+      'Instantes del universo que decidiste conservar.';
+
+  @override
+  String get archiveSubtitle =>
+      'Imagen Astronómica del Día · Archivo desde 1995';
+
+  @override
+  String get videoPlayHint => 'Vídeo · Reproducir';
+
+  @override
+  String get openObservation => 'Ver observación';
+
+  @override
+  String get fullResolution => 'Resolución completa';
 }
