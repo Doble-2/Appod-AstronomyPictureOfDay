@@ -59,6 +59,7 @@ dependencies:
   youtube_player_iframe: ^5.1.2
   url_launcher: ^6.3.0
   cached_network_image: ^4.0.6
+  web: ^1.1.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
