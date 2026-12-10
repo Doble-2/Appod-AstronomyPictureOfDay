@@ -17,7 +17,7 @@ class GetAppWebPage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           Text(i10n.getAppTitle, style: theme.textTheme.displaySmall),
           SectionGroup(
             title: i10n.getAppAndroidOnly,

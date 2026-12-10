@@ -14,7 +14,7 @@ import 'package:nasa_apod/l10n/app_localizations.dart';
 /// Límite diario gratuito de MyMemory: ~5000 caracteres por IP.
 /// Para no agotarlo, se traducen como máximo los primeros ~2000
 /// caracteres (la explicación; los créditos finales se descartan).
-Future<String> translateDescription(
+Future<String?> translateDescription(
     BuildContext context, String description, AppLocalizations i10n) async {
   final locale = Localizations.localeOf(context);
   final toLang = locale.languageCode;
@@ -43,8 +43,8 @@ Future<String> translateDescription(
       final response =
           await http.get(uri).timeout(const Duration(seconds: 15));
       if (response.statusCode != 200) {
-        // Si ya se tradujo algo, devolverlo; si no, error genérico.
-        return buffer.isEmpty ? i10n.genericError : buffer.toString().trim();
+        // Si ya se tradujo algo, devolverlo; si no, null para indicar fallo.
+        return buffer.isEmpty ? null : buffer.toString().trim();
       }
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       final quotaFinished = data['quotaFinished'] == true;
@@ -58,9 +58,9 @@ Future<String> translateDescription(
       if (quotaFinished) break;
     }
     final result = buffer.toString().trim();
-    return result.isEmpty ? i10n.genericError : result;
+    return result.isEmpty ? null : result;
   } catch (e) {
-    return buffer.isEmpty ? i10n.genericError : buffer.toString().trim();
+    return buffer.isEmpty ? null : buffer.toString().trim();
   }
 }
 

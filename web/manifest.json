@@ -1,11 +1,11 @@
 {
-    "name": "APPOD - Astronomy Picture of the Day",
-    "short_name": "APPOD",
+    "name": "appod — Astronomy Picture of the Day",
+    "short_name": "appod",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0A0C10",
-    "theme_color": "#0A0C10",
-    "description": "APPOD: Explora la Imagen Astronómica del Día (APOD) de la NASA con historial, favoritos y experiencia rápida.",
+    "background_color": "#090B10",
+    "theme_color": "#090B10",
+    "description": "appod: Explore NASA's Astronomy Picture of the Day, archive, and favorites. Unofficial app.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
