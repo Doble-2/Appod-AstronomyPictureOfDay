@@ -77,7 +77,9 @@ dev_dependencies:
 
 flutter_launcher_icons:
   android: "launcher_icon"
-  image_path: "assets/icon/appodmargin.png"
+  ios: true
+  image_path: "assets/icon/appod.png"
+  adaptive_icon_foreground_inset: 5
   adaptive_icon_foreground: "assets/icon/appodmargin.png"
   adaptive_icon_background: "#090B10"
   min_sdk_android: 21 

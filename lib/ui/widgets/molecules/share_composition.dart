@@ -58,8 +58,10 @@ class _ShareSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final i10n = AppLocalizations.of(context)!;
     final tokens = context.tokens;
+    final showHandle = MediaQuery.sizeOf(context).width < 600;
     return ClipRRect(
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet)),
+      borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(AppTheme.radiusSheet)),
       child: Container(
         decoration: BoxDecoration(
           color: tokens.surface,
@@ -76,23 +78,26 @@ class _ShareSheet extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 3,
-                  decoration: BoxDecoration(
-                    color: tokens.hairlineHi,
-                    borderRadius: BorderRadius.circular(AppTheme.radiusPill),
+              if (showHandle) ...[
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 3,
+                    decoration: BoxDecoration(
+                      color: tokens.hairlineHi,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusPill),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 14),
+                const SizedBox(height: 14),
+              ],
               Row(
                 children: [
                   Expanded(
                     child: Text(
                       i10n.share.toUpperCase(),
-                      style: AppTheme.monoStyle(context, size: 10.5, color: tokens.accentLabel),
+                      style: AppTheme.monoStyle(context,
+                          size: 10.5, color: tokens.accentLabel),
                     ),
                   ),
                   IconButton(
@@ -123,7 +128,8 @@ class _ShareSheet extends StatelessWidget {
                     credit: credit,
                   );
                 },
-                icon: AppIconGlyph(AppGlyph.shareUp, size: 15, color: tokens.background),
+                icon: AppIconGlyph(AppGlyph.shareUp,
+                    size: 15, color: tokens.onAction),
                 label: Text(i10n.share),
               ),
             ],
@@ -134,8 +140,7 @@ class _ShareSheet extends StatelessWidget {
   }
 }
 
-/// Shareable composition card combining uncropped photography, Geist display,
-/// full attribution, Analemma coordinate detail, and official non-affiliation notice.
+/// Exhibition poster with an uncropped plate, attribution and colophon.
 class ShareComposition extends StatelessWidget {
   final String title;
   final String date;
@@ -157,54 +162,61 @@ class ShareComposition extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final i10n = AppLocalizations.of(context)!;
+    final tokens = context.tokens;
     final locale = Localizations.localeOf(context).languageCode;
     final isEs = locale == 'es';
     final cleanCredit = credit?.replaceAll('\n', ' ').trim() ?? '';
     final parsed = DateTime.tryParse(date);
-    final dayStamp = parsed == null
+    final ordinal = parsed == null
+        ? null
+        : DateTime.utc(parsed.year, parsed.month, parsed.day)
+                .difference(DateTime.utc(parsed.year))
+                .inDays +
+            1;
+    final stamp = ordinal == null
         ? date
-        : '${isEs ? 'Día' : 'Day'} ${parsed.difference(DateTime(parsed.year, 1, 1)).inDays + 1}';
+        : '${isEs ? 'Día' : 'Day'} ${ordinal.toString().padLeft(3, '0')} · ${shortDate(date, locale)}';
 
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 460),
       child: Container(
         decoration: BoxDecoration(
-          color: const Color(0xFF090B10),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0x3682A0FF)),
+          color: tokens.background,
+          border: Border.all(color: tokens.hairlineHi),
         ),
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 6,
               children: [
-                const BrandLockup(variant: BrandVariant.solar, markSize: 20),
-                const Spacer(),
+                const BrandLockup(markSize: 20),
                 Text(
-                  '$dayStamp · ${shortDate(date, locale)}',
-                  style: const TextStyle(
-                    fontFamily: AppTheme.fontUI,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w500,
-                    fontFeatures: AppTheme.tabular,
-                    color: Color(0xFF9AA4C0),
-                  ),
+                  stamp.toUpperCase(),
+                  style: AppTheme.monoStyle(context, letterSpacing: 0.35),
                 ),
               ],
             ),
             const SizedBox(height: 16),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(AppTheme.radiusHero),
-              child: AspectRatio(
-                aspectRatio: isVideo ? 16 / 9 : 16 / 10,
-                child: ApodImage(
-                  url: imageUrl,
-                  thumbnailUrl: thumbnailUrl,
-                  isVideo: isVideo,
-                  fit: BoxFit.contain,
-                  background: const Color(0xFF06070B),
+            CustomPaint(
+              foregroundPainter: PlateRegistrationPainter(
+                  color: tokens.hairlineHi, crosshairs: true),
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: AspectRatio(
+                  aspectRatio: isVideo ? 16 / 9 : 16 / 10,
+                  child: ApodImage(
+                    url: imageUrl,
+                    thumbnailUrl: thumbnailUrl,
+                    isVideo: isVideo,
+                    fit: BoxFit.contain,
+                    background: AppTokens.dark.background,
+                  ),
                 ),
               ),
             ),
@@ -213,55 +225,61 @@ class ShareComposition extends StatelessWidget {
               title,
               style: AppTheme.editorialDisplay(
                 context,
-                size: 24,
-                height: 1.10,
-                color: const Color(0xFFF3F5FA),
+                size: 32,
+                height: 1.02,
               ),
             ),
             if (cleanCredit.isNotEmpty) ...[
               const SizedBox(height: 8),
               Text(
                 '${i10n.imageCredit}: $cleanCredit',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: const Color(0xFFC2CAE0)),
+                style: AppTheme.monoStyle(context, letterSpacing: 0.2),
               ),
             ],
             const SizedBox(height: 14),
-            Container(height: 1, color: const Color(0x1AE8EEFF)),
+            Divider(color: tokens.border, height: 1),
             const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
-                    i10n.unofficialNotice.toUpperCase(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontFamily: AppTheme.fontUI,
-                      fontSize: 10,
-                      letterSpacing: 0.45,
-                      color: Color(0xFF9AA4C0),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  date,
-                  style: const TextStyle(
-                    fontFamily: AppTheme.fontUI,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                    fontFeatures: AppTheme.tabular,
-                    color: Color(0xFF82A0FF),
-                  ),
-                ),
-              ],
+            Text(
+              i10n.unofficialNotice.toUpperCase(),
+              style: AppTheme.monoStyle(context, size: 10, letterSpacing: 0.45),
             ),
           ],
         ),
       ),
     );
   }
+}
+
+/// Optical registration marks around a photograph or its mat.
+class PlateRegistrationPainter extends CustomPainter {
+  final Color color;
+  final bool crosshairs;
+
+  const PlateRegistrationPainter(
+      {required this.color, this.crosshairs = false});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final tail = crosshairs ? 3.0 : 0.0;
+    final bounds = (Offset.zero & size).deflate(tail + 0.5);
+    final stroke = Paint()
+      ..color = color
+      ..strokeWidth = 1;
+
+    void corner(Offset point, double x, double y) {
+      canvas.drawLine(
+          point - Offset(x * tail, 0), point + Offset(x * 12, 0), stroke);
+      canvas.drawLine(
+          point - Offset(0, y * tail), point + Offset(0, y * 12), stroke);
+    }
+
+    corner(bounds.topLeft, 1, 1);
+    corner(bounds.topRight, -1, 1);
+    corner(bounds.bottomLeft, 1, -1);
+    corner(bounds.bottomRight, -1, -1);
+  }
+
+  @override
+  bool shouldRepaint(PlateRegistrationPainter oldDelegate) =>
+      color != oldDelegate.color || crosshairs != oldDelegate.crosshairs;
 }

@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:nasa_apod/ui/theme/app_motion.dart';
 import 'package:nasa_apod/ui/theme/app_tokens.dart';
 
-/// Appod V5 Spectral Contemporary theme system:
-/// Unified Geist display + UI typography (`tabularFigures` for archival precision),
-/// Luminous Ink / Deep Cobalt actions, and refined architectural geometry.
+/// Appod V6 Celestial Monograph theme system:
+/// Monumental InstrumentSerif display headlines paired with tabular JetBrainsMono
+/// telemetry coordinates, Geist UI/prose copy, and razor-sharp architectural lines.
 class AppTheme {
-  static const fontDisplay = 'Geist';
+  static const fontDisplay = 'InstrumentSerif';
   static const fontUI = 'Geist';
-  static const fontEditorial = 'Geist';
-  static const fontMono = 'Geist';
+  static const fontEditorial = 'InstrumentSerif';
+  static const fontMono = 'JetBrainsMono';
 
   // Spacing scale (4 / 8 / 12 / 16 / 24 / 32 / 48 / 64)
   static const space4 = 4.0;
@@ -21,12 +21,13 @@ class AppTheme {
   static const space48 = 48.0;
   static const space64 = 64.0;
 
-  // Spectral Contemporary radii: sharp optical plates (3px), crisp UI controls (9px)
-  static const radiusHero = 3.0;
-  static const radius = 3.0;
-  static const radiusControl = 9.0;
-  static const radiusSheet = 14.0;
-  static const radiusMark = 3.0;
+  // V6 Architectural Razor Geometry: edge-to-edge optical plates (0px), crisp controls (2px), cards (4px), sheets (8px)
+  static const radiusHero = 0.0;
+  static const radius = 2.0;
+  static const radiusControl = 2.0;
+  static const radiusCard = 4.0;
+  static const radiusSheet = 8.0;
+  static const radiusMark = 2.0;
   static const radiusPill = 999.0;
 
   // Motion durations synchronized with Orbital Continuity
@@ -37,17 +38,17 @@ class AppTheme {
   /// Same-width digits so dates and counts do not shift.
   static const tabular = [FontFeature.tabularFigures()];
 
-  /// Crisp proportional tabular UI metadata style (retires legacy fixed-width courier look).
+  /// Crisp tabular JetBrainsMono telemetry style for coordinates, stamps, and captions.
   static TextStyle monoStyle(
     BuildContext context, {
-    double size = 11.5,
+    double size = 11.0,
     Color? color,
     FontWeight weight = FontWeight.w500,
-    double letterSpacing = 0.25,
+    double letterSpacing = 1.1,
   }) {
     final tokens = context.tokens;
     return TextStyle(
-      fontFamily: fontUI,
+      fontFamily: fontMono,
       fontSize: size,
       fontWeight: weight,
       letterSpacing: letterSpacing,
@@ -57,41 +58,41 @@ class AppTheme {
     );
   }
 
-  /// Contemporary Geist display headline for complete titles.
+  /// Monumental InstrumentSerif display headline with optical w400 letterpress weight.
   static TextStyle editorialDisplay(
     BuildContext context, {
-    double size = 44,
+    double size = 56,
     Color? color,
-    double height = 1.06,
+    double height = 0.96,
     bool italic = false,
   }) {
     final tokens = context.tokens;
     return TextStyle(
       fontFamily: fontDisplay,
       fontStyle: italic ? FontStyle.italic : FontStyle.normal,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w400,
       fontSize: size,
       height: height,
-      letterSpacing: -0.028 * size,
+      letterSpacing: -0.02 * size,
       color: color ?? tokens.text,
     );
   }
 
-  /// Contemporary Geist secondary heading (retires antique serif italic emphasis).
+  /// Monumental InstrumentSerif italic editorial voice.
   static TextStyle editorialItalic(
     BuildContext context, {
-    double size = 28,
+    double size = 34,
     Color? color,
-    double height = 1.12,
+    double height = 1.04,
   }) {
     final tokens = context.tokens;
     return TextStyle(
-      fontFamily: fontDisplay,
-      fontStyle: FontStyle.normal,
-      fontWeight: FontWeight.w600,
+      fontFamily: fontEditorial,
+      fontStyle: FontStyle.italic,
+      fontWeight: FontWeight.w400,
       fontSize: size,
       height: height,
-      letterSpacing: -0.025 * size,
+      letterSpacing: -0.015 * size,
       color: color ?? tokens.text,
     );
   }
@@ -140,50 +141,50 @@ class AppTheme {
     final textTheme = TextTheme(
       displayLarge: TextStyle(
         fontFamily: fontDisplay,
-        fontWeight: FontWeight.w600,
-        fontSize: 56,
-        height: 1.04,
-        letterSpacing: -1.6,
+        fontWeight: FontWeight.w400,
+        fontSize: 64,
+        height: 0.96,
+        letterSpacing: -1.4,
         color: on,
       ),
       displayMedium: TextStyle(
         fontFamily: fontDisplay,
-        fontWeight: FontWeight.w600,
-        fontSize: 44,
-        height: 1.05,
-        letterSpacing: -1.25,
+        fontWeight: FontWeight.w400,
+        fontSize: 50,
+        height: 0.98,
+        letterSpacing: -1.0,
         color: on,
       ),
       displaySmall: TextStyle(
         fontFamily: fontDisplay,
-        fontWeight: FontWeight.w600,
-        fontSize: 38,
-        height: 1.06,
-        letterSpacing: -1.05,
+        fontWeight: FontWeight.w400,
+        fontSize: 40,
+        height: 1.0,
+        letterSpacing: -0.75,
         color: on,
       ),
       headlineLarge: TextStyle(
         fontFamily: fontDisplay,
-        fontWeight: FontWeight.w600,
-        fontSize: 32,
-        height: 1.08,
-        letterSpacing: -0.9,
+        fontWeight: FontWeight.w400,
+        fontSize: 34,
+        height: 1.04,
+        letterSpacing: -0.55,
         color: on,
       ),
       headlineMedium: TextStyle(
         fontFamily: fontDisplay,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w400,
         fontSize: 28,
-        height: 1.09,
-        letterSpacing: -0.75,
+        height: 1.06,
+        letterSpacing: -0.4,
         color: on,
       ),
       headlineSmall: TextStyle(
         fontFamily: fontDisplay,
-        fontWeight: FontWeight.w600,
-        fontSize: 22,
-        height: 1.15,
-        letterSpacing: -0.5,
+        fontWeight: FontWeight.w400,
+        fontSize: 24,
+        height: 1.12,
+        letterSpacing: -0.3,
         color: on,
       ),
       titleLarge: TextStyle(
@@ -299,7 +300,7 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
       ),
-      // Luminous Ink in Dark / Astronomical Cobalt in Light CTA authority
+      // Silver-Gelatin Bone in Dark / Letterpress Carbon Ink in Light CTA authority
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: tokens.action,
@@ -311,9 +312,33 @@ class AppTheme {
           textStyle: const TextStyle(
             fontFamily: fontUI,
             fontWeight: FontWeight.w600,
-            fontSize: 14,
-            letterSpacing: 0.05,
+            fontSize: 13.5,
+            letterSpacing: 0.1,
           ),
+        ).copyWith(
+          overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.disabled)) {
+              return tokens.action.withValues(alpha: 0.38);
+            }
+            if (states.contains(WidgetState.pressed)) {
+              return Color.lerp(tokens.action, tokens.onAction, 0.18)!;
+            }
+            if (states.contains(WidgetState.hovered)) {
+              return Color.lerp(tokens.action, tokens.onAction, 0.10)!;
+            }
+            return tokens.action;
+          }),
+          side: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.focused)) {
+              return BorderSide(
+                color: tokens.focus,
+                width: 2,
+                strokeAlign: BorderSide.strokeAlignOutside,
+              );
+            }
+            return BorderSide.none;
+          }),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -330,6 +355,25 @@ class AppTheme {
             fontSize: 13.5,
             letterSpacing: 0.05,
           ),
+        ).copyWith(
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.pressed)) {
+              return tokens.surfaceRaised.withValues(alpha: 0.90);
+            }
+            if (states.contains(WidgetState.hovered)) {
+              return tokens.surfaceRaised.withValues(alpha: 0.65);
+            }
+            return Colors.transparent;
+          }),
+          side: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.focused)) {
+              return BorderSide(color: tokens.focus, width: 1.5);
+            }
+            if (states.contains(WidgetState.hovered)) {
+              return BorderSide(color: tokens.accentLabel.withValues(alpha: 0.72));
+            }
+            return BorderSide(color: tokens.hairlineHi);
+          }),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -342,6 +386,13 @@ class AppTheme {
             fontWeight: FontWeight.w600,
             fontSize: 13.5,
           ),
+        ).copyWith(
+          side: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.focused)) {
+              return BorderSide(color: tokens.focus, width: 1.5);
+            }
+            return BorderSide.none;
+          }),
         ),
       ),
       iconButtonTheme: IconButtonThemeData(
@@ -349,6 +400,13 @@ class AppTheme {
           minimumSize: const Size(44, 44),
           foregroundColor: on,
           shape: controlShape,
+        ).copyWith(
+          side: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.focused)) {
+              return BorderSide(color: tokens.focus, width: 1.5);
+            }
+            return BorderSide.none;
+          }),
         ),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
@@ -369,6 +427,7 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: tokens.surface,
+        hoverColor: tokens.surfaceRaised.withValues(alpha: 0.45),
         labelStyle: TextStyle(color: dim, fontFamily: fontUI, fontSize: 13.5),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusControl),

@@ -82,6 +82,13 @@ class SpectralAtmosphereController {
     return _ratioCache[url];
   }
 
+  String? get activeKey => _activeKey;
+
+  SpectralPalette? paletteFor(String? url) {
+    if (url == null || url.isEmpty) return null;
+    return _paletteCache[url];
+  }
+
   bool isBrightDiagramFor(String? url) {
     if (url == null || url.isEmpty) return false;
     return _paletteCache[url]?.isBrightDiagram ?? false;

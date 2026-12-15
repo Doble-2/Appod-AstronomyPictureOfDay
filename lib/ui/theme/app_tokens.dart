@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
-/// Spectral Contemporary design tokens (`AppTokens`).
+/// Celestial Monograph design tokens (`AppTokens` V6).
 ///
-/// Predominantly neutral obsidian/paper architecture letting astronomy
-/// photography radiate atmosphere while Astronomical Cobalt (`#82A0FF` dark /
-/// `#2346D9` light) anchors identity, state, and temporal orientation.
+/// Palomar Darkroom obsidian (`#050608`) with warm silver-gelatin bone (`#F4F1EA`)
+/// in Dark mode, and Warm Museum Cotton Paper (`#F3EFE6`) with Carbon Ink
+/// (`#111113`) in Light mode — reserving Celestial/Klein Cobalt (`#8AA8FF` /
+/// `#1B3EC7`) strictly for orbital meridian needles, telemetry dots, and focus.
 @immutable
 class AppTokens extends ThemeExtension<AppTokens> {
   final Brightness brightness;
@@ -56,62 +57,62 @@ class AppTokens extends ThemeExtension<AppTokens> {
     required this.onSuccess,
     required this.scrim,
     required this.specular,
-    this.solarStart = const Color(0xFFC8D4EA),
-    this.solarMid = const Color(0xFFF3F5FA),
-    this.solarEnd = const Color(0xFF82A0FF),
+    this.solarStart = const Color(0xFFB8C4DC),
+    this.solarMid = const Color(0xFFF4F1EA),
+    this.solarEnd = const Color(0xFF8AA8FF),
   });
 
   static const dark = AppTokens(
     brightness: Brightness.dark,
-    background: Color(0xFF090B10),
-    surface: Color(0xFF131722),
-    surfaceRaised: Color(0xFF1C2232),
-    text: Color(0xFFF3F5FA),
-    textMuted: Color(0xFFC2CAE0),
-    textSubtle: Color(0xFF9AA4C0),
-    border: Color(0x1AE8EEFF),
-    hairlineHi: Color(0x3699B2FF),
-    controlBorder: Color(0x3899B2FF),
-    action: Color(0xFFF3F5FA),
-    onAction: Color(0xFF090B10),
-    actionSubtle: Color(0xFF1A223A),
-    onActionSubtle: Color(0xFFF3F5FA),
-    accentLabel: Color(0xFF82A0FF),
-    focus: Color(0xFF6B8BFF),
-    danger: Color(0xFFF08B8B),
-    onDanger: Color(0xFF240A0B),
-    success: Color(0xFF7ED6AD),
-    onSuccess: Color(0xFF062117),
-    scrim: Color(0xD1090B10),
-    specular: Color(0x1CFFFFFF),
+    background: Color(0xFF050608),
+    surface: Color(0xFF0C0E13),
+    surfaceRaised: Color(0xFF151923),
+    text: Color(0xFFF4F1EA),
+    textMuted: Color(0xFFB5B2AA),
+    textSubtle: Color(0xFF8C8A84),
+    border: Color(0x1CF4F1EA),
+    hairlineHi: Color(0x42F4F1EA),
+    controlBorder: Color(0x389BB2FF),
+    action: Color(0xFFF4F1EA),
+    onAction: Color(0xFF050608),
+    actionSubtle: Color(0xFF141B30),
+    onActionSubtle: Color(0xFFF4F1EA),
+    accentLabel: Color(0xFF8AA8FF),
+    focus: Color(0xFF8AA8FF),
+    danger: Color(0xFFF28B82),
+    onDanger: Color(0xFF210708),
+    success: Color(0xFF7AD8AE),
+    onSuccess: Color(0xFF062016),
+    scrim: Color(0xD9050608),
+    specular: Color(0x1FF4F1EA),
   );
 
   static const light = AppTokens(
     brightness: Brightness.light,
-    background: Color(0xFFF6F8FC),
-    surface: Color(0xFFFFFFFF),
-    surfaceRaised: Color(0xFFEAEFF7),
-    text: Color(0xFF10131C),
-    textMuted: Color(0xFF3E4559),
-    textSubtle: Color(0xFF515A72),
-    border: Color(0x1810131C),
-    hairlineHi: Color(0x382346D9),
-    controlBorder: Color(0x2910131C),
-    action: Color(0xFF2346D9),
-    onAction: Color(0xFFFFFFFF),
-    actionSubtle: Color(0xFFE9EEFC),
-    onActionSubtle: Color(0xFF2346D9),
-    accentLabel: Color(0xFF2346D9),
-    focus: Color(0xFF2346D9),
+    background: Color(0xFFF3EFE6),
+    surface: Color(0xFFFAF8F2),
+    surfaceRaised: Color(0xFFE9E4D8),
+    text: Color(0xFF111113),
+    textMuted: Color(0xFF47464A),
+    textSubtle: Color(0xFF5D5C61),
+    border: Color(0x1F111113),
+    hairlineHi: Color(0x47111113),
+    controlBorder: Color(0x38111113),
+    action: Color(0xFF111113),
+    onAction: Color(0xFFF3EFE6),
+    actionSubtle: Color(0xFFE4E8F6),
+    onActionSubtle: Color(0xFF1B3EC7),
+    accentLabel: Color(0xFF1B3EC7),
+    focus: Color(0xFF1B3EC7),
     danger: Color(0xFFB42318),
     onDanger: Color(0xFFFFFFFF),
     success: Color(0xFF0F766E),
     onSuccess: Color(0xFFFFFFFF),
-    scrim: Color(0xB3090B10),
+    scrim: Color(0xBF050608),
     specular: Color(0xCCFFFFFF),
-    solarStart: Color(0xFF6E7894),
-    solarMid: Color(0xFF10131C),
-    solarEnd: Color(0xFF2346D9),
+    solarStart: Color(0xFF6B6E78),
+    solarMid: Color(0xFF111113),
+    solarEnd: Color(0xFF1B3EC7),
   );
 
   LinearGradient get solarGradient => LinearGradient(

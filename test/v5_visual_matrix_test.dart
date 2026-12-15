@@ -1,7 +1,8 @@
-import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -29,6 +30,17 @@ import 'helpers/v5_test_harness.dart';
 
 class _V5MatrixRepo implements ApodRepositoryImpl {
   static final days = <String, Map<String, dynamic>>{
+    '2026-12-10': {
+      'date': '2026-12-10',
+      'title': 'Carina Nebula Panoramic Infrared Survey',
+      'media_type': 'image',
+      'url': 'https://local.test/carina_ultra_pano.jpg?w=1280&fit=clip',
+      'hdurl': 'https://local.test/carina_ultra_pano.jpg',
+      'copyright':
+          'NASA, STScI, Caltech/IPAC; Processing: J. DePasquale, A. Pagan, R. Hurt',
+      'explanation':
+          'Wide infrared panorama spanning towering star-forming walls and luminous dust pillars across the Carina complex.',
+    },
     '2026-12-08': {
       'date': '2026-12-08',
       'title': 'Carina Nebula Complex from Roman Space Telescope',
@@ -128,15 +140,56 @@ void main() {
   const exportRenders = bool.fromEnvironment('EXPORT_RENDERS');
 
   late MemoryImage carina;
+  late MemoryImage carinaUltraPano;
   late MemoryImage gaia;
   late MemoryImage m83;
   late MemoryImage diagram;
   late MemoryImage mercuryMono;
   var assetsReady = false;
 
-  final ciFallbackPng = base64Decode(
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
-  );
+  Uint8List buildFallbackObsidianPng() {
+    const w = 320;
+    const h = 200;
+    final raw = BytesBuilder(copy: false);
+    for (var y = 0; y < h; y++) {
+      raw.addByte(0); // filter type 0
+      final dy = (y - 100) / 100.0;
+      for (var x = 0; x < w; x++) {
+        final dx = (x - 160) / 160.0;
+        final glow = (1.0 - (dx * dx + dy * dy)).clamp(0.0, 1.0);
+        raw.addByte((9 + glow * 26).round());
+        raw.addByte((11 + glow * 44).round());
+        raw.addByte((16 + glow * 98).round());
+      }
+    }
+    int crc32(List<int> data) {
+      var c = 0xFFFFFFFF;
+      for (final b in data) {
+        c ^= b;
+        for (var i = 0; i < 8; i++) {
+          c = (c & 1) != 0 ? (0xEDB88320 ^ (c >> 1)) : (c >> 1);
+        }
+      }
+      return c ^ 0xFFFFFFFF;
+    }
+
+    Uint8List u32(int v) =>
+        (ByteData(4)..setUint32(0, v, Endian.big)).buffer.asUint8List();
+    Uint8List chunk(String type, List<int> data) {
+      final body = [...type.codeUnits, ...data];
+      return Uint8List.fromList([...u32(data.length), ...body, ...u32(crc32(body))]);
+    }
+
+    final ihdr = [...u32(w), ...u32(h), 8, 2, 0, 0, 0];
+    return Uint8List.fromList([
+      137, 80, 78, 71, 13, 10, 26, 10,
+      ...chunk('IHDR', ihdr),
+      ...chunk('IDAT', zlib.encode(raw.toBytes())),
+      ...chunk('IEND', const []),
+    ]);
+  }
+
+  late final Uint8List ciFallbackPng = buildFallbackObsidianPng();
 
   MemoryImage loadMatrixImage(String path) {
     final file = File(path);
@@ -148,6 +201,7 @@ void main() {
     if (assetsReady) return;
     await _loadMatrixFonts();
     carina = loadMatrixImage('/tmp/appod_v5_media/carina_panoramic.jpg');
+    carinaUltraPano = loadMatrixImage('/tmp/appod_v5_media/carina_ultra_pano.jpg');
     gaia = loadMatrixImage('/tmp/appod_v5_media/gaia_video_thumb.jpg');
     m83 = loadMatrixImage('/tmp/appod_v5_media/m83_vertical.jpg');
     diagram = loadMatrixImage('/tmp/appod_v5_media/white_bg_diagram.png');
@@ -180,6 +234,7 @@ void main() {
       ],
     });
     ApodImage.debugImageProvider = (url) {
+      if (url.contains('ultra_pano')) return carinaUltraPano;
       if (url.contains('gaia')) return gaia;
       if (url.contains('m83')) return m83;
       if (url.contains('white_bg_diagram')) return diagram;
@@ -240,6 +295,7 @@ void main() {
     await tester.runAsync(() async {
       final ctx = key.currentContext!;
       await precacheImage(carina, ctx);
+      await precacheImage(carinaUltraPano, ctx);
       await precacheImage(gaia, ctx);
       await precacheImage(m83, ctx);
       await precacheImage(diagram, ctx);
@@ -282,12 +338,17 @@ void main() {
   testWidgets('Today renders cleanly across 320..1920 breakpoints and EN/ES without overflow', (tester) async {
     for (final (tag, sz, mode, locale) in [
       ('today-320-dark', const Size(320, 740), ThemeMode.dark, const Locale('en')),
+      ('today-390-dark', const Size(390, 844), ThemeMode.dark, const Locale('en')),
+      ('today-390-light', const Size(390, 844), ThemeMode.light, const Locale('en')),
       ('today-430-dark', const Size(430, 932), ThemeMode.dark, const Locale('en')),
+      ('today-landscape-dark', const Size(640, 360), ThemeMode.dark, const Locale('en')),
       ('today-768-dark', const Size(768, 1024), ThemeMode.dark, const Locale('en')),
       ('today-1024-dark', const Size(1024, 768), ThemeMode.dark, const Locale('en')),
+      ('today-1280-dark', const Size(1280, 800), ThemeMode.dark, const Locale('en')),
+      ('today-1440-dark', const Size(1440, 900), ThemeMode.dark, const Locale('en')),
       ('today-1440-light', const Size(1440, 900), ThemeMode.light, const Locale('en')),
-      ('today-1920-dark', const Size(1920, 1080), ThemeMode.dark, const Locale('en')),
       ('today-1440-es-dark', const Size(1440, 900), ThemeMode.dark, const Locale('es')),
+      ('today-1920-dark', const Size(1920, 1080), ThemeMode.dark, const Locale('en')),
     ]) {
       await runScreenCase(
         tester,
@@ -299,9 +360,80 @@ void main() {
         verifyInvariants: (t) {
           expect(t.takeException(), isNull);
           expect(find.byType(BrandLockup), findsWidgets);
+          if (sz.height >= 700) {
+            final ctaLabel = locale.languageCode == 'es' ? 'Ver observación' : 'Open observation';
+            final cta = find.text(ctaLabel);
+            expect(cta, findsOneWidget, reason: 'Primary CTA missing in $tag');
+            final bottomY = t.getBottomRight(cta).dy;
+            expect(
+              bottomY <= sz.height - (sz.width < 905 ? 56.0 : 0.0),
+              isTrue,
+              reason: 'Primary CTA clipped below viewport/bottom bar in $tag (bottomY=$bottomY, height=${sz.height})',
+            );
+          }
         },
       );
     }
+  });
+
+  testWidgets('Mouse hover micro-interactions over nav, favorite toggle, and hero plate run cleanly', (tester) async {
+    await runScreenCase(
+      tester,
+      name: 'hover-interactions',
+      size: const Size(1440, 900),
+      mode: ThemeMode.dark,
+      buildChild: () => const MainScreen(initialIndex: 0),
+      verifyInvariants: (_) {},
+    );
+
+    // Re-pump briefly to exercise interactive hover points cleanly within a live frame
+    await tester.runAsync(ensureAssets);
+    SharedPreferences.setMockInitialValues({'localFavorites': const <String>[]});
+    ApodImage.debugImageProvider = (_) => carina;
+    ApodCache.instance.clearForTest();
+    await ApodCache.instance.ensureLoaded();
+    for (final entry in _V5MatrixRepo.days.entries) {
+      ApodCache.instance.put(entry.key, entry.value);
+    }
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = const Size(1440, 900);
+    final bloc = ApodBloc(_V5MatrixRepo());
+    addTearDown(bloc.close);
+    bloc.add(ChangeDate('2026-12-08'));
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          BlocProvider<ApodBloc>.value(value: bloc),
+          ChangeNotifierProvider(create: (_) => ThemeProvider(initial: ThemeMode.dark)),
+          ChangeNotifierProvider(create: (_) => LocaleProvider(initial: const Locale('en'))),
+        ],
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: ThemeMode.dark,
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: const MainScreen(initialIndex: 0),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 650));
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(find.text('Favorites').first));
+    await tester.pump(const Duration(milliseconds: 160));
+    await mouse.moveTo(tester.getCenter(find.byType(FavoriteToggle).first));
+    await tester.pump(const Duration(milliseconds: 160));
+    await mouse.moveTo(const Offset(1020, 420));
+    await tester.pump(const Duration(milliseconds: 220));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 600));
   });
 
   testWidgets('Detail view removes legacy specimen ledger and preserves monochrome/navigation controls', (tester) async {
@@ -334,6 +466,7 @@ void main() {
     ('today-1440-light', const Size(1440, 900), ThemeMode.light, const Locale('en'), '2026-12-08', false, null, () => const MainScreen(initialIndex: 0)),
     ('today-1920-dark', const Size(1920, 1080), ThemeMode.dark, const Locale('en'), '2026-12-08', false, null, () => const MainScreen(initialIndex: 0)),
     ('today-1440-es-dark', const Size(1440, 900), ThemeMode.dark, const Locale('es'), '2026-12-08', false, null, () => const MainScreen(initialIndex: 0)),
+    ('hero-ultra-pano-dark', const Size(1440, 900), ThemeMode.dark, const Locale('en'), '2026-12-10', false, null, () => const MainScreen(initialIndex: 0)),
     ('hero-portrait-m83-dark', const Size(1440, 900), ThemeMode.dark, const Locale('en'), '2026-12-07', false, null, () => const MainScreen(initialIndex: 0)),
     ('hero-video-gaia-dark', const Size(1440, 900), ThemeMode.dark, const Locale('en'), '2026-12-09', false, null, () => const MainScreen(initialIndex: 0)),
     ('hero-diagram-dark', const Size(1440, 900), ThemeMode.dark, const Locale('en'), '2026-12-06', false, null, () => const MainScreen(initialIndex: 0)),

@@ -53,16 +53,16 @@ class BrandMark extends StatelessWidget {
     final ink = color ??
         switch (resolvedVariant) {
           BrandVariant.core =>
-            brightness == Brightness.dark ? const Color(0xFFF3F5FA) : const Color(0xFF10131C),
-          BrandVariant.inverse => const Color(0xFFF3F5FA),
+            brightness == Brightness.dark ? const Color(0xFFF4F1EA) : const Color(0xFF111113),
+          BrandVariant.inverse => const Color(0xFFF4F1EA),
           BrandVariant.micro =>
-            brightness == Brightness.dark ? const Color(0xFFF3F5FA) : const Color(0xFF10131C),
-          BrandVariant.solar => const Color(0xFFF3F5FA),
+            brightness == Brightness.dark ? const Color(0xFFF4F1EA) : const Color(0xFF111113),
+          BrandVariant.solar => const Color(0xFFF4F1EA),
         };
     final coordColor = dotColor ??
         (isSolar || resolvedVariant == BrandVariant.inverse || brightness == Brightness.dark
-            ? const Color(0xFF82A0FF)
-            : const Color(0xFF2346D9));
+            ? const Color(0xFF8AA8FF)
+            : const Color(0xFF1B3EC7));
 
     final painter = CustomPaint(
       size: Size.square(size),
@@ -116,7 +116,7 @@ class _BrandMarkPainter extends CustomPainter {
       ribbonPaint.shader = const LinearGradient(
         begin: Alignment(-0.76, 0.84),
         end: Alignment(0.76, -0.84),
-        colors: [Color(0xFFC8D4EA), Color(0xFFF3F5FA), Color(0xFF82A0FF)],
+        colors: [Color(0xFFB8C4DC), Color(0xFFF4F1EA), Color(0xFF8AA8FF)],
         stops: [0.0, 0.54, 1.0],
       ).createShader(Offset.zero & size);
     } else {
@@ -158,6 +158,8 @@ class BrandLockup extends StatelessWidget {
   final BrandVariant? variant;
   final BrandLockupLayout layout;
   final double markSize;
+  final double? wordmarkSize;
+  final double? spacing;
   final bool showTagline;
   final String? tagline;
   final bool decorative;
@@ -168,6 +170,8 @@ class BrandLockup extends StatelessWidget {
     this.variant,
     this.layout = BrandLockupLayout.horizontal,
     this.markSize = 24,
+    this.wordmarkSize,
+    this.spacing,
     this.showTagline = false,
     this.tagline,
     this.decorative = false,
@@ -183,10 +187,10 @@ class BrandLockup extends StatelessWidget {
         resolvedVariant == BrandVariant.solar ||
         brightness == Brightness.dark;
     final textColor = color ??
-        (isLightText ? const Color(0xFFF3F5FA) : const Color(0xFF10131C));
+        (isLightText ? const Color(0xFFF4F1EA) : const Color(0xFF111113));
     final mutedColor = isLightText
-        ? const Color(0xFFC2CAE0)
-        : const Color(0xFF3E4559);
+        ? const Color(0xFFB5B2AA)
+        : const Color(0xFF47464A);
 
     final mark = BrandMark(
       variant: resolvedVariant,
@@ -201,7 +205,8 @@ class BrandLockup extends StatelessWidget {
           : Semantics(label: 'appod', image: true, child: mark);
     }
 
-    final fontSize = layout == BrandLockupLayout.stacked ? markSize * 0.68 : markSize * 0.80;
+    final fontSize = wordmarkSize ??
+        markSize * (layout == BrandLockupLayout.stacked ? 0.68 : 0.80);
     final wordmarkStyle = TextStyle(
       fontFamily: 'Geist',
       fontWeight: FontWeight.w600,
@@ -212,7 +217,7 @@ class BrandLockup extends StatelessWidget {
       decoration: TextDecoration.none,
     );
 
-    final gap = markSize * 0.36;
+    final gap = spacing ?? markSize * 0.36;
     final content = layout == BrandLockupLayout.stacked
         ? Column(
             mainAxisSize: MainAxisSize.min,
@@ -273,14 +278,14 @@ class AppIcon extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: const Color(0xFF090B10),
+        color: const Color(0xFF050608),
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: const Color(0x3682A0FF)),
+        border: Border.all(color: const Color(0x388AA8FF)),
       ),
       child: Center(
         child: BrandMark(
           variant: solar ? BrandVariant.solar : BrandVariant.inverse,
-          size: size * 0.70,
+          size: size * 0.77,
           decorative: true,
         ),
       ),

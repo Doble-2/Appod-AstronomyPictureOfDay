@@ -46,33 +46,67 @@ class _SettingsViewState extends State<SettingsView> {
     final tokens = context.tokens;
     final themeProvider = context.watch<ThemeProvider>();
     final localeProvider = context.watch<LocaleProvider>();
+    final isEs = Localizations.localeOf(context).languageCode == 'es';
+    final isLedgerWide = MediaQuery.of(context).size.width >= 720;
 
     return PageBody(
-      maxWidth: 740,
+      maxWidth: 960,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 8),
-          EditorialSectionHeading(
-            eyebrow: Localizations.localeOf(context).languageCode == 'es'
-                ? 'Preferencias · Cliente de archivo'
-                : 'Preferences · Archive Client',
-            title: i10n.settings,
+          Theme(
+            data: theme.copyWith(
+              textTheme: theme.textTheme.copyWith(
+                headlineMedium: AppTheme.editorialDisplay(
+                  context,
+                  size: isLedgerWide ? 52 : 36,
+                  height: 0.98,
+                ),
+              ),
+            ),
+            child: EditorialSectionHeading(
+              eyebrow: isEs
+                  ? 'Preferencias · Cliente de archivo'
+                  : 'Preferences · Archive Client',
+              title: i10n.settings,
+            ),
           ),
-          SectionGroup(
-            title: i10n.appeareance,
+          const SizedBox(height: 28),
+          _SwissLedgerRow(
+            wide: isLedgerWide,
+            label: i10n.appeareance,
+            subtitle: isEs
+                ? 'Polaridad cromática y cuarto oscuro.'
+                : 'Interface polarity and darkroom tone.',
             child: MachinedSegmentedControl<ThemeMode>(
               selected: themeProvider.themeMode,
               onSelected: themeProvider.setThemeMode,
               segments: [
-                MachinedSegment(value: ThemeMode.system, label: i10n.systemMode, glyph: AppGlyph.orbitalRings),
-                MachinedSegment(value: ThemeMode.light, label: i10n.lightMode, glyph: AppGlyph.solarMeridian),
-                MachinedSegment(value: ThemeMode.dark, label: i10n.darkMode, glyph: AppGlyph.lunarCrescent),
+                MachinedSegment(
+                  value: ThemeMode.system,
+                  label: i10n.systemMode,
+                  glyph: AppGlyph.orbitalRings,
+                ),
+                MachinedSegment(
+                  value: ThemeMode.light,
+                  label: i10n.lightMode,
+                  glyph: AppGlyph.solarMeridian,
+                ),
+                MachinedSegment(
+                  value: ThemeMode.dark,
+                  label: i10n.darkMode,
+                  glyph: AppGlyph.lunarCrescent,
+                ),
               ],
             ),
           ),
-          SectionGroup(
-            title: i10n.language,
+          _SwissLedgerRow(
+            wide: isLedgerWide,
+            label: i10n.language,
+            subtitle: isEs
+                ? 'Idioma de lectura y fechas del archivo.'
+                : 'Reading language and archive date formatting.',
             child: MachinedSegmentedControl<String>(
               selected: localeProvider.selectedLanguage.languageCode,
               onSelected: (code) => localeProvider.setLocale(Locale(code)),
@@ -82,10 +116,20 @@ class _SettingsViewState extends State<SettingsView> {
               ],
             ),
           ),
-          SectionGroup(
-            title: i10n.account,
+          _SwissLedgerRow(
+            wide: isLedgerWide,
+            label: i10n.account,
+            subtitle: isEs
+                ? 'Sincroniza tus placas guardadas.'
+                : 'Sync your exhibition archive across devices.',
             child: _isLoggedIn
-                ? OutlinedButton(onPressed: _logout, child: Text(i10n.logout))
+                ? Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton(
+                      onPressed: _logout,
+                      child: Text(i10n.logout),
+                    ),
+                  )
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -98,8 +142,12 @@ class _SettingsViewState extends State<SettingsView> {
                     ],
                   ),
           ),
-          SectionGroup(
-            title: i10n.about,
+          _SwissLedgerRow(
+            wide: isLedgerWide,
+            label: i10n.about,
+            subtitle: isEs
+                ? 'Colofón y código fuente abierto.'
+                : 'Colophon, provenance, and open source.',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -110,15 +158,14 @@ class _SettingsViewState extends State<SettingsView> {
                   markSize: 24,
                   color: tokens.text,
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 Text(
                   i10n.brandTagline,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontUI,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w400,
-                    letterSpacing: -0.2,
+                  style: AppTheme.editorialItalic(
+                    context,
+                    size: 22,
                     color: tokens.textMuted,
+                    height: 1.15,
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -131,7 +178,11 @@ class _SettingsViewState extends State<SettingsView> {
                     if (kIsWeb)
                       OutlinedButton.icon(
                         onPressed: () => Navigator.pushNamed(context, AppRoutes.getApp),
-                        icon: AppIconGlyph(AppGlyph.downloadTray, size: 15, color: tokens.textMuted),
+                        icon: AppIconGlyph(
+                          AppGlyph.downloadTray,
+                          size: 15,
+                          color: tokens.textMuted,
+                        ),
                         label: Text(i10n.getApp),
                       ),
                     OutlinedButton.icon(
@@ -139,7 +190,11 @@ class _SettingsViewState extends State<SettingsView> {
                         Uri.parse(_repository),
                         mode: ul.LaunchMode.externalApplication,
                       ),
-                      icon: AppIconGlyph(AppGlyph.externalArrow, size: 14, color: tokens.textMuted),
+                      icon: AppIconGlyph(
+                        AppGlyph.externalArrow,
+                        size: 14,
+                        color: tokens.textMuted,
+                      ),
                       label: Text(i10n.sourceCode),
                     ),
                   ],
@@ -147,8 +202,80 @@ class _SettingsViewState extends State<SettingsView> {
               ],
             ),
           ),
+          Divider(color: tokens.border, height: 1),
+          const SizedBox(height: 20),
         ],
       ),
+    );
+  }
+}
+
+class _SwissLedgerRow extends StatelessWidget {
+  final bool wide;
+  final String label;
+  final String subtitle;
+  final Widget child;
+
+  const _SwissLedgerRow({
+    required this.wide,
+    required this.label,
+    required this.subtitle,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tokens = context.tokens;
+
+    final leftColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label.toUpperCase(),
+          style: AppTheme.monoStyle(
+            context,
+            size: 11.5,
+            color: tokens.text,
+            weight: FontWeight.w600,
+            letterSpacing: 1.25,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          subtitle,
+          style: theme.textTheme.bodySmall?.copyWith(color: tokens.textSubtle),
+        ),
+      ],
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Divider(color: tokens.border, height: 1),
+        Padding(
+          padding: EdgeInsets.symmetric(vertical: wide ? 28 : 22),
+          child: wide
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: 32, child: leftColumn),
+                    const SizedBox(width: 32),
+                    Expanded(flex: 68, child: child),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    leftColumn,
+                    const SizedBox(height: 16),
+                    SizedBox(width: double.infinity, child: child),
+                  ],
+                ),
+        ),
+      ],
     );
   }
 }

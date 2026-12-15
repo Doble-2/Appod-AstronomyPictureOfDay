@@ -4,6 +4,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:nasa_apod/l10n/app_localizations.dart';
 import 'package:nasa_apod/routes.dart';
 import 'package:nasa_apod/ui/brand/brand_mark.dart';
@@ -25,11 +26,16 @@ class PageBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final horizontal = context.isDesktop
-        ? 48.0
-        : context.isSm
-            ? 24.0
-            : 18.0;
+    final width = context.screenWidth;
+    final horizontal = width < 360
+        ? 16.0
+        : width < 600
+            ? 20.0
+            : width < 905
+                ? 28.0
+                : width < 1200
+                    ? 32.0
+                    : 48.0;
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
@@ -103,13 +109,15 @@ class EditorialSectionHeading extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final tokens = context.tokens;
-    final baseHeadline = theme.textTheme.headlineMedium ??
-        TextStyle(
-          fontFamily: AppTheme.fontEditorial,
-          fontWeight: FontWeight.w400,
-          fontSize: 32,
-          color: tokens.text,
-        );
+    final width = context.screenWidth;
+    final headlineSize = context.isDesktop
+        ? (width >= AppBreakpoints.lg ? 44.0 : 38.0)
+        : (width < 360 ? 30.0 : 34.0);
+    final baseHeadline = AppTheme.editorialDisplay(
+      context,
+      size: headlineSize,
+      height: 1.02,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -127,17 +135,15 @@ class EditorialSectionHeading extends StatelessWidget {
                 children: [
                   if (eyebrow != null && eyebrow!.isNotEmpty) ...[
                     Text(
-                      eyebrow!,
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontUI,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w500,
-                        fontFeatures: AppTheme.tabular,
-                        letterSpacing: 0.05,
+                      eyebrow!.toUpperCase(),
+                      style: AppTheme.monoStyle(
+                        context,
+                        size: 11.0,
                         color: tokens.accentLabel,
+                        letterSpacing: 1.35,
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 8),
                   ],
                   Text.rich(
                     AppTheme.hybridHeadlineSpan(
@@ -184,13 +190,13 @@ class StatusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     final bg = highContrastOnDark
-        ? const Color(0xD9090B10)
+        ? const Color(0xD9050608)
         : tokens.surfaceRaised;
-    final fg = highContrastOnDark ? const Color(0xFFF3F5FA) : tokens.textMuted;
+    final fg = highContrastOnDark ? const Color(0xFFF4F1EA) : tokens.textMuted;
     final border = highContrastOnDark
         ? Colors.white.withValues(alpha: 0.14)
         : tokens.border;
-    final iconColor = highContrastOnDark ? const Color(0xFFF3F5FA) : tokens.textMuted;
+    final iconColor = highContrastOnDark ? const Color(0xFFF4F1EA) : tokens.textMuted;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
@@ -224,13 +230,14 @@ class StatusBadge extends StatelessWidget {
   }
 }
 
-/// Architectural bookmark toggle (`44x44` hit target, Solar saved state).
-class FavoriteToggle extends StatelessWidget {
+/// Architectural bookmark toggle (`44x44` hit target, Cobalt saved state).
+class FavoriteToggle extends StatefulWidget {
   final bool saved;
   final bool busy;
   final VoidCallback onToggle;
   final bool compact;
   final bool bordered;
+  final String? tooltip;
 
   const FavoriteToggle({
     super.key,
@@ -239,53 +246,112 @@ class FavoriteToggle extends StatelessWidget {
     this.busy = false,
     this.compact = false,
     this.bordered = false,
+    this.tooltip,
   });
+
+  @override
+  State<FavoriteToggle> createState() => _FavoriteToggleState();
+}
+
+class _FavoriteToggleState extends State<FavoriteToggle> {
+  bool _hovered = false;
+  bool _pressed = false;
+  bool _focused = false;
+
+  @override
+  void didUpdateWidget(FavoriteToggle oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.busy && !oldWidget.busy && _pressed) {
+      _pressed = false;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final i10n = AppLocalizations.of(context)!;
     final tokens = context.tokens;
-    final label = saved ? i10n.removeFromFavorites : i10n.addToFavorites;
+    final calm = reduceMotion(context);
+    final saved = widget.saved;
+    final label = widget.tooltip ?? (saved ? i10n.removeFromFavorites : i10n.addToFavorites);
+    final bgColor = _hovered
+        ? (saved
+            ? tokens.actionSubtle
+            : tokens.surfaceRaised.withValues(alpha: 0.75))
+        : (saved
+            ? tokens.actionSubtle.withValues(alpha: 0.72)
+            : Colors.transparent);
     return Semantics(
       button: true,
       toggled: saved,
       label: label,
       child: Tooltip(
         message: label,
-        child: Container(
-          decoration: bordered
-              ? BoxDecoration(
-                  borderRadius: BorderRadius.circular(AppTheme.radiusControl),
-                  border: Border.all(
-                    color: saved ? tokens.action.withValues(alpha: 0.75) : tokens.controlBorder,
-                  ),
-                )
-              : null,
-          child: Material(
-            color: Colors.transparent,
-            borderRadius: BorderRadius.circular(AppTheme.radiusControl),
-            child: InkWell(
+        child: AnimatedScale(
+          scale: _pressed && !calm ? 0.92 : 1.0,
+          duration: AppMotion.micro,
+          curve: AppMotion.orbitalCurve,
+          child: AnimatedContainer(
+            duration: calm ? Duration.zero : AppMotion.micro,
+            curve: AppMotion.orbitalCurve,
+            decoration: BoxDecoration(
+              color: bgColor,
               borderRadius: BorderRadius.circular(AppTheme.radiusControl),
-              hoverColor: tokens.surfaceRaised,
-              onTap: busy ? null : onToggle,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minWidth: 44,
-                  minHeight: 44,
-                ),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 10),
-                  child: Center(
-                    child: AnimatedSwitcher(
-                      duration: reduceMotion(context) ? Duration.zero : AppMotion.control,
-                      switchInCurve: AppMotion.orbitalCurve,
-                      transitionBuilder: (child, animation) =>
-                          ScaleTransition(scale: animation, child: child),
-                      child: AppIconGlyph(
-                        saved ? AppGlyph.bookmarkPlateFilled : AppGlyph.bookmarkPlate,
-                        key: ValueKey(saved),
-                        size: 17,
-                        color: saved ? tokens.accentLabel : tokens.textMuted,
+              border: widget.bordered || saved
+                  ? Border.all(
+                      color: saved
+                          ? tokens.accentLabel.withValues(alpha: 0.65)
+                          : _hovered
+                              ? tokens.hairlineHi
+                              : tokens.controlBorder,
+                      width: 1,
+                    )
+                  : null,
+            ),
+            foregroundDecoration: _focused
+                ? BoxDecoration(
+                    borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+                    border: Border.all(color: tokens.focus, width: 1.5),
+                  )
+                : null,
+            child: Material(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+                hoverColor: Colors.transparent,
+                focusColor: Colors.transparent,
+                onHover: (v) => setState(() => _hovered = v),
+                onHighlightChanged: (v) => setState(() => _pressed = v),
+                onFocusChange: (v) => setState(() => _focused = v),
+                onTap: widget.busy
+                    ? null
+                    : () {
+                        HapticFeedback.selectionClick();
+                        widget.onToggle();
+                      },
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: 44,
+                    minHeight: 44,
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: widget.compact ? 8 : 10),
+                    child: Center(
+                      child: AnimatedSwitcher(
+                        duration: calm ? Duration.zero : AppMotion.control,
+                        switchInCurve: AppMotion.orbitalCurve,
+                        transitionBuilder: (child, animation) =>
+                            ScaleTransition(scale: animation, child: child),
+                        child: AppIconGlyph(
+                          saved ? AppGlyph.bookmarkPlateFilled : AppGlyph.bookmarkPlate,
+                          key: ValueKey(saved),
+                          size: 17,
+                          color: saved
+                              ? tokens.accentLabel
+                              : _hovered
+                                  ? tokens.text
+                                  : tokens.textMuted,
+                        ),
                       ),
                     ),
                   ),
@@ -307,7 +373,7 @@ class MachinedSegment<T> {
   const MachinedSegment({required this.value, required this.label, this.glyph});
 }
 
-/// Crisp architectural segmented selector with a Solar meridian underline tick.
+/// Crisp architectural segmented selector with Cobalt meridian underline tick.
 class MachinedSegmentedControl<T> extends StatelessWidget {
   final List<MachinedSegment<T>> segments;
   final T selected;
@@ -323,21 +389,22 @@ class MachinedSegmentedControl<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
+    final dark = tokens.brightness == Brightness.dark;
     final calm = reduceMotion(context);
     return Container(
       decoration: BoxDecoration(
-        color: tokens.surface,
+        color: dark ? tokens.surface : tokens.surfaceRaised,
         borderRadius: BorderRadius.circular(AppTheme.radiusControl),
-        border: Border.all(color: tokens.border),
+        border: Border.all(color: tokens.controlBorder),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppTheme.radiusControl - 1),
+        borderRadius: BorderRadius.circular(max(0.0, AppTheme.radiusControl - 1)),
         child: IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (var i = 0; i < segments.length; i++) ...[
-                if (i > 0) Container(width: 1, color: tokens.border),
+                if (i > 0) Container(width: 1, color: tokens.controlBorder),
                 Expanded(
                   child: _SegmentButton<T>(
                     segment: segments[i],
@@ -359,7 +426,7 @@ class MachinedSegmentedControl<T> extends StatelessWidget {
   }
 }
 
-class _SegmentButton<T> extends StatelessWidget {
+class _SegmentButton<T> extends StatefulWidget {
   final MachinedSegment<T> segment;
   final bool isSelected;
   final bool calm;
@@ -373,66 +440,119 @@ class _SegmentButton<T> extends StatelessWidget {
   });
 
   @override
+  State<_SegmentButton<T>> createState() => _SegmentButtonState<T>();
+}
+
+class _SegmentButtonState<T> extends State<_SegmentButton<T>> {
+  bool _hovered = false;
+  bool _focused = false;
+
+  void _handleTap() {
+    if (!widget.isSelected) {
+      HapticFeedback.selectionClick();
+    }
+    widget.onTap();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
+    final dark = tokens.brightness == Brightness.dark;
+    final isSelected = widget.isSelected;
+    final calm = widget.calm;
+    final segment = widget.segment;
+
     return Semantics(
       button: true,
       selected: isSelected,
       label: segment.label,
       excludeSemantics: true,
-      onTap: onTap,
-      child: InkWell(
-        onTap: onTap,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            AnimatedContainer(
-              duration: calm ? Duration.zero : AppMotion.micro,
-              curve: AppMotion.orbitalCurve,
-              width: double.infinity,
-              constraints: const BoxConstraints(minHeight: 44),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-              color: isSelected ? tokens.surfaceRaised : Colors.transparent,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (segment.glyph != null) ...[
-                    AppIconGlyph(
-                      segment.glyph!,
-                      size: 14,
-                      color: isSelected ? tokens.text : tokens.text.withValues(alpha: 0.74),
+      onTap: _handleTap,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          hoverColor: Colors.transparent,
+          focusColor: Colors.transparent,
+          onHover: (v) => setState(() => _hovered = v),
+          onFocusChange: (v) => setState(() => _focused = v),
+          onTap: _handleTap,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              AnimatedContainer(
+                duration: calm ? Duration.zero : AppMotion.micro,
+                curve: AppMotion.orbitalCurve,
+                width: double.infinity,
+                constraints: const BoxConstraints(minHeight: 44),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? (dark ? tokens.surfaceRaised : tokens.surface)
+                      : _hovered
+                          ? (dark
+                              ? tokens.surfaceRaised.withValues(alpha: 0.48)
+                              : tokens.surface.withValues(alpha: 0.55))
+                          : Colors.transparent,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (segment.glyph != null) ...[
+                      AppIconGlyph(
+                        segment.glyph!,
+                        size: 14,
+                        color: isSelected
+                            ? tokens.text
+                            : _hovered
+                                ? tokens.text.withValues(alpha: 0.92)
+                                : tokens.text.withValues(alpha: 0.74),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                    Flexible(
+                      child: Text(
+                        segment.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: AppTheme.fontUI,
+                          fontSize: 13,
+                          fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                          color: isSelected
+                              ? tokens.text
+                              : _hovered
+                                  ? tokens.text.withValues(alpha: 0.95)
+                                  : tokens.text.withValues(alpha: 0.76),
+                        ),
+                      ),
                     ),
-                    const SizedBox(width: 6),
                   ],
-                  Flexible(
-                    child: Text(
-                      segment.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontUI,
-                        fontSize: 13,
-                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                        color: isSelected ? tokens.text : tokens.text.withValues(alpha: 0.76),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: 2,
+                child: AnimatedContainer(
+                  duration: calm ? Duration.zero : AppMotion.micro,
+                  curve: AppMotion.orbitalCurve,
+                  color: isSelected ? tokens.accentLabel : Colors.transparent,
+                ),
+              ),
+              if (_focused)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border.all(color: tokens.focus, width: 1.5),
                       ),
                     ),
                   ),
-                ],
-              ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: 2,
-              child: AnimatedContainer(
-                duration: calm ? Duration.zero : AppMotion.micro,
-                curve: AppMotion.orbitalCurve,
-                color: isSelected ? tokens.accentLabel : Colors.transparent,
-              ),
-            ),
-          ],
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -577,6 +697,9 @@ class _ApodImageState extends State<ApodImage> {
     final resolved = _resolveUrl();
     final hasImage = resolved != null && resolved.isNotEmpty;
     final placeholderColor = widget.background ?? tokens.surface;
+    final darkPlate = placeholderColor.computeLuminance() < 0.2;
+    final errorIconColor = darkPlate ? const Color(0xFFB5B2AA) : tokens.textMuted;
+    final missingVideoBackdrop = darkPlate ? const Color(0xFF151923) : tokens.surfaceRaised;
     final testProvider =
         hasImage ? ApodImage.overrideProviderFor(resolved) : null;
     final rawKey = widget.url.isNotEmpty ? apodImageUrl(widget.url) : '';
@@ -587,7 +710,11 @@ class _ApodImageState extends State<ApodImage> {
         final perUrlBright =
             spectralAtmosphere.isBrightDiagramFor(resolved) ||
             spectralAtmosphere.isBrightDiagramFor(rawKey);
+        final activeKey = spectralAtmosphere.activeKey;
+        final matchesActive = activeKey != null &&
+            (activeKey == resolved || activeKey == rawKey);
         final globalBright = widget.fit == BoxFit.contain &&
+            (matchesActive || activeKey == null) &&
             spectralAtmosphere.palette.value.isBrightDiagram;
         final brightDiagram =
             !widget.isVideo &&
@@ -606,7 +733,7 @@ class _ApodImageState extends State<ApodImage> {
           children: [
             ColoredBox(color: brightDiagram ? const Color(0xFFE6E9F0) : placeholderColor),
             if (!hasImage && widget.isVideo)
-              ColoredBox(color: tokens.surfaceRaised),
+              ColoredBox(color: missingVideoBackdrop),
             if (testProvider != null)
               wrapBrightSafe(
                 Image(
@@ -628,7 +755,7 @@ class _ApodImageState extends State<ApodImage> {
                   fadeOutDuration: Duration.zero,
                   placeholder: (_, __) => const Skeleton(radius: 0),
                   errorWidget: (context, _, __) => Center(
-                    child: Icon(Icons.broken_image_outlined, color: tokens.textMuted),
+                    child: Icon(Icons.broken_image_outlined, color: errorIconColor),
                   ),
                 ),
               ),
@@ -639,13 +766,13 @@ class _ApodImageState extends State<ApodImage> {
                   height: widget.thumbnail ? 32 : 40,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(AppTheme.radiusControl),
-                    color: const Color(0xCC090B10),
+                    color: const Color(0xCC050608),
                     border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
                   ),
                   child: Center(
                     child: AppIconGlyph(
                       AppGlyph.playFrame,
-                      color: const Color(0xFFF3F5FA),
+                      color: const Color(0xFFF4F1EA),
                       size: widget.thumbnail ? 15 : 19,
                     ),
                   ),
@@ -760,7 +887,7 @@ const photoScrim = LinearGradient(
   begin: Alignment.topCenter,
   end: Alignment.bottomCenter,
   stops: [0.45, 0.72, 1],
-  colors: [Colors.transparent, Color(0xA6090B10), Color(0xE0090B10)],
+  colors: [Colors.transparent, Color(0xA6050608), Color(0xE0050608)],
 );
 
 /// The same for a large frame when metadata sits over the edge.
@@ -768,7 +895,7 @@ const heroScrim = LinearGradient(
   begin: Alignment.topCenter,
   end: Alignment.bottomCenter,
   stops: [0.62, 0.84, 1],
-  colors: [Colors.transparent, Color(0x99090B10), Color(0xDF090B10)],
+  colors: [Colors.transparent, Color(0x99050608), Color(0xDF050608)],
 );
 
 /// Starts downloading a day's full picture so it is ready when opened.
@@ -883,7 +1010,7 @@ class GlassIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final resolvedColor = color ?? const Color(0xFFF3F5FA);
+    final resolvedColor = color ?? const Color(0xFFF4F1EA);
     final child = glyph != null
         ? AppIconGlyph(glyph!, key: ValueKey(glyph), color: resolvedColor, size: 18)
         : Icon(icon ?? Icons.close_rounded, key: ValueKey(icon), color: resolvedColor, size: 20);
@@ -891,12 +1018,32 @@ class GlassIconButton extends StatelessWidget {
       tooltip: tooltip,
       onPressed: onPressed,
       style: IconButton.styleFrom(
-        backgroundColor: const Color(0xD9090B10),
+        backgroundColor: const Color(0xD9050608),
+        foregroundColor: resolvedColor,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppTheme.radiusControl),
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.16)),
         ),
         minimumSize: const Size(44, 44),
+      ).copyWith(
+        overlayColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.pressed)) {
+            return Colors.white.withValues(alpha: 0.22);
+          }
+          if (states.contains(WidgetState.hovered) ||
+              states.contains(WidgetState.focused)) {
+            return Colors.white.withValues(alpha: 0.14);
+          }
+          return Colors.transparent;
+        }),
+        side: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.focused)) {
+            return const BorderSide(color: Color(0xFF8AA8FF), width: 2);
+          }
+          if (states.contains(WidgetState.hovered)) {
+            return BorderSide(color: Colors.white.withValues(alpha: 0.34));
+          }
+          return BorderSide(color: Colors.white.withValues(alpha: 0.18));
+        }),
       ),
       icon: AnimatedSwitcher(
         duration: reduceMotion(context) ? Duration.zero : AppTheme.motionNormal,
@@ -957,6 +1104,8 @@ class _ApodCardState extends State<ApodCard> {
   bool _hover = false;
   bool _pressed = false;
   bool _focused = false;
+  bool _removeHovered = false;
+  bool _removeFocused = false;
 
   Future<void> _openDay(String date) async {
     precacheApod(context, widget.apod);
@@ -967,7 +1116,6 @@ class _ApodCardState extends State<ApodCard> {
   @override
   Widget build(BuildContext context) {
     final i10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
     final tokens = context.tokens;
     final calm = reduceMotion(context);
     final apod = widget.apod;
@@ -991,128 +1139,169 @@ class _ApodCardState extends State<ApodCard> {
         children: [
           AspectRatio(
             aspectRatio: widget.aspectRatio,
-            child: DecoratedBox(
+            child: AnimatedContainer(
+              duration: calm ? Duration.zero : AppMotion.micro,
+              curve: AppMotion.orbitalCurve,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(AppTheme.radius),
                 border: Border.all(
-                  color: _focused
-                      ? tokens.focus
-                      : _hover
-                          ? tokens.controlBorder
-                          : tokens.border,
-                  width: _focused ? 2 : 1,
+                  color: _hover ? tokens.hairlineHi : tokens.border,
+                  width: 1,
                 ),
               ),
+              foregroundDecoration: _focused
+                  ? BoxDecoration(
+                      borderRadius: BorderRadius.circular(AppTheme.radius),
+                      border: Border.all(color: tokens.focus, width: 2),
+                    )
+                  : null,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(max(0.0, AppTheme.radius - 1)),
-                child: Semantics(
-                  button: true,
-                  label: semanticsLabel,
-                  excludeSemantics: true,
-                  onTap: () => _openDay(date),
-                  child: Material(
-                    color: isVideo ? const Color(0xFF07090E) : (tokens.brightness == Brightness.dark ? tokens.surface : const Color(0xFF07090E)),
-                    child: InkWell(
-                      hoverColor: Colors.transparent,
-                      highlightColor: Colors.transparent,
-                      splashFactory: NoSplash.splashFactory,
-                      onHover: (value) => setState(() => _hover = value),
-                      onHighlightChanged: (value) => setState(() => _pressed = value),
-                      onFocusChange: (value) => setState(() => _focused = value),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Semantics(
+                      button: true,
+                      label: semanticsLabel,
+                      excludeSemantics: true,
                       onTap: () => _openDay(date),
-                      child: AnimatedScale(
-                        scale: _hover && !calm ? 1.025 : 1,
-                        duration: const Duration(milliseconds: 420),
-                        curve: Curves.easeOutCubic,
-                        child: Hero(
-                          tag: 'apod-$date',
-                          flightShuttleBuilder: roundedFlight,
-                          child: ApodImage(
-                            url: (apod['url'] ?? '') as String,
-                            thumbnailUrl: apod['thumbnail_url'] as String?,
-                            isVideo: isVideo,
-                            fit: isVideo ? BoxFit.contain : BoxFit.cover,
-                            background: isVideo ? const Color(0xFF07090E) : const Color(0xFF07090E),
-                            thumbnail: true,
+                      child: Material(
+                        color: const Color(0xFF050608),
+                        child: InkWell(
+                          hoverColor: Colors.transparent,
+                          highlightColor: Colors.transparent,
+                          splashFactory: NoSplash.splashFactory,
+                          onHover: (value) => setState(() => _hover = value),
+                          onHighlightChanged: (value) => setState(() => _pressed = value),
+                          onFocusChange: (value) => setState(() => _focused = value),
+                          onTap: () => _openDay(date),
+                          child: AnimatedScale(
+                            scale: _hover && !calm ? 1.025 : 1,
+                            duration: calm ? Duration.zero : const Duration(milliseconds: 320),
+                            curve: AppMotion.orbitalCurve,
+                            child: Hero(
+                              tag: 'apod-$date',
+                              flightShuttleBuilder: roundedFlight,
+                              child: ApodImage(
+                                url: (apod['url'] ?? '') as String,
+                                thumbnailUrl: apod['thumbnail_url'] as String?,
+                                isVideo: isVideo,
+                                fit: isVideo ? BoxFit.contain : BoxFit.cover,
+                                background: const Color(0xFF050608),
+                                thumbnail: true,
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
+                    if (widget.onRemove != null)
+                      Positioned(
+                        top: 2,
+                        right: 2,
+                        child: Tooltip(
+                          message: i10n.removeFromFavorites,
+                          child: Semantics(
+                            button: true,
+                            label: i10n.removeFromFavorites,
+                            excludeSemantics: true,
+                            onTap: widget.onRemove,
+                            child: Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+                                hoverColor: Colors.transparent,
+                                focusColor: Colors.transparent,
+                                splashFactory: NoSplash.splashFactory,
+                                onHover: (v) => setState(() => _removeHovered = v),
+                                onFocusChange: (v) => setState(() => _removeFocused = v),
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  widget.onRemove?.call();
+                                },
+                                child: SizedBox(
+                                  width: 44,
+                                  height: 44,
+                                  child: Center(
+                                    child: AnimatedContainer(
+                                      width: 30,
+                                      height: 30,
+                                      duration: calm ? Duration.zero : AppMotion.micro,
+                                      curve: AppMotion.orbitalCurve,
+                                      decoration: BoxDecoration(
+                                        color: _removeHovered
+                                            ? const Color(0xF0151923)
+                                            : const Color(0xD8050608),
+                                        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+                                        border: Border.all(
+                                          color: _removeFocused
+                                              ? tokens.focus
+                                              : _removeHovered
+                                                  ? const Color(0x88F4F1EA)
+                                                  : const Color(0x38F4F1EA),
+                                          width: _removeFocused ? 1.5 : 1,
+                                        ),
+                                      ),
+                                      child: const Center(
+                                        child: AppIconGlyph(
+                                          AppGlyph.bookmarkPlateFilled,
+                                          size: 13,
+                                          color: Color(0xFFF4F1EA),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),
           ),
           const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Semantics(
-                  excludeSemantics: true,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(AppTheme.radiusMark),
-                    onTap: () => _openDay(date),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${dateLabel.toUpperCase()}${isVideo ? ' · VIDEO' : ''}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTheme.monoStyle(
-                              context,
-                              size: 10.5,
-                              color: tokens.text.withValues(alpha: 0.72),
-                              letterSpacing: 1.0,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              color: tokens.text,
-                              fontWeight: FontWeight.w500,
-                              height: 1.28,
-                            ),
-                          ),
-                        ],
+          Semantics(
+            excludeSemantics: true,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(AppTheme.radiusMark),
+              onTap: () => _openDay(date),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${dateLabel.toUpperCase()}${isVideo ? ' · VIDEO' : ''}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.monoStyle(
+                        context,
+                        size: 10.5,
+                        color: tokens.textMuted,
+                        letterSpacing: 1.0,
                       ),
                     ),
-                  ),
+                    const SizedBox(height: 4),
+                    Text(
+                      title,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontUI,
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w500,
+                        height: 1.28,
+                        letterSpacing: -0.1,
+                        color: tokens.text,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              if (widget.onRemove != null) ...[
-                const SizedBox(width: 4),
-                Tooltip(
-                  message: i10n.removeFromFavorites,
-                  child: Semantics(
-                    button: true,
-                    label: i10n.removeFromFavorites,
-                    excludeSemantics: true,
-                    onTap: widget.onRemove,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(AppTheme.radiusControl),
-                      onTap: widget.onRemove,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                        child: Center(
-                          child: AppIconGlyph(
-                            AppGlyph.bookmarkPlateFilled,
-                            size: 14,
-                            color: tokens.accentLabel,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ],
+            ),
           ),
         ],
       ),

@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:nasa_apod/data/apod_cache.dart';
 import 'package:nasa_apod/l10n/app_localizations.dart';
 import 'package:nasa_apod/ui/brand/solar_trajectory.dart';
+import 'package:nasa_apod/ui/theme/app_motion.dart';
 import 'package:nasa_apod/ui/theme/app_theme.dart';
 import 'package:nasa_apod/ui/theme/app_tokens.dart';
 import 'package:nasa_apod/ui/widgets/app_icons.dart';
@@ -14,8 +15,8 @@ import 'package:nasa_apod/ui/widgets/common.dart';
 import 'package:nasa_apod/utils/apod_dates.dart';
 
 /// Opens the flagship interactive Solar Index explorer plotting the schematic
-/// annual analemma trajectory, cardinal seasonal horizons, full 1995–present
-/// year selector, direction-aware curve scrubbing, and real cached plate previews.
+/// annual analemma trajectory, celestial declination arcs, full 1995–present
+/// hairline year timeline, direction-aware curve scrubbing, and cached previews.
 Future<DateTime?> showSolarIndex(
   BuildContext context, {
   required DateTime selectedDate,
@@ -26,7 +27,7 @@ Future<DateTime?> showSolarIndex(
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
-    barrierColor: Colors.black.withValues(alpha: 0.62),
+    barrierColor: Colors.black.withValues(alpha: 0.66),
     constraints: const BoxConstraints(maxWidth: 940),
     builder: (_) => _SolarIndexSheet(
       selectedDate: selectedDate,
@@ -50,6 +51,7 @@ class _SolarIndexSheet extends StatefulWidget {
 
 class _SolarIndexSheetState extends State<_SolarIndexSheet> {
   late final DateTime _today = DateTime.parse(todayIso());
+  late final ScrollController _yearScrollController = ScrollController();
   late DateTime _selected;
   late double _progress;
 
@@ -58,6 +60,38 @@ class _SolarIndexSheetState extends State<_SolarIndexSheet> {
     super.initState();
     _selected = _clampArchive(widget.selectedDate);
     _progress = SolarTrajectory.progressForDate(_selected);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _scrollToYear(_selected.year, animate: false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _yearScrollController.dispose();
+    super.dispose();
+  }
+
+  void _scrollToYear(int year, {bool animate = true}) {
+    if (!_yearScrollController.hasClients) return;
+    final pos = _yearScrollController.position;
+    final idx = (_today.year - year).clamp(0, _today.year - firstApodDate.year);
+    const approxExtent = 60.0;
+    final itemStart = idx * approxExtent;
+    final itemEnd = itemStart + 56.0;
+    if (itemStart >= pos.pixels && itemEnd <= pos.pixels + pos.viewportDimension) {
+      return;
+    }
+    final target = (itemStart - pos.viewportDimension / 2 + 28.0)
+        .clamp(pos.minScrollExtent, pos.maxScrollExtent);
+    if (!animate || reduceMotion(context)) {
+      _yearScrollController.jumpTo(target);
+    } else {
+      _yearScrollController.animateTo(
+        target,
+        duration: AppMotion.control,
+        curve: AppMotion.orbitalCurve,
+      );
+    }
   }
 
   DateTime _clampArchive(DateTime d) {
@@ -91,15 +125,20 @@ class _SolarIndexSheetState extends State<_SolarIndexSheet> {
       _selected = next;
       _progress = SolarTrajectory.progressForDate(next);
     });
+    _scrollToYear(next.year);
   }
 
   void _stepDays(int delta) {
     HapticFeedback.selectionClick();
+    final prevYear = _selected.year;
     final next = _clampArchive(_selected.add(Duration(days: delta)));
     setState(() {
       _selected = next;
       _progress = SolarTrajectory.progressForDate(next);
     });
+    if (next.year != prevYear) {
+      _scrollToYear(next.year);
+    }
   }
 
   @override
@@ -107,8 +146,8 @@ class _SolarIndexSheetState extends State<_SolarIndexSheet> {
     final i10n = AppLocalizations.of(context)!;
     final tokens = context.tokens;
     final theme = Theme.of(context);
-    final isEs = Localizations.localeOf(context).languageCode == 'es';
     final locale = Localizations.localeOf(context).languageCode;
+    final isEs = locale == 'es';
     final dark = tokens.brightness == Brightness.dark;
 
     final startOfYear = DateTime(_selected.year, 1, 1);
@@ -138,29 +177,63 @@ class _SolarIndexSheetState extends State<_SolarIndexSheet> {
           Navigator.of(context).pop(m.date);
         },
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size(0, 38),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          backgroundColor: isActive ? tokens.actionSubtle : Colors.transparent,
+          minimumSize: const Size(0, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
           foregroundColor: isActive ? tokens.onActionSubtle : tokens.text,
-          side: BorderSide(
-            color: isActive ? tokens.accentLabel : tokens.border,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppTheme.radiusControl),
           ),
+        ).copyWith(
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.pressed)) {
+              return tokens.surfaceRaised.withValues(alpha: 0.90);
+            }
+            if (states.contains(WidgetState.hovered)) {
+              return isActive
+                  ? tokens.actionSubtle
+                  : tokens.surfaceRaised.withValues(alpha: 0.65);
+            }
+            return isActive ? tokens.actionSubtle : Colors.transparent;
+          }),
+          side: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.focused)) {
+              return BorderSide(color: tokens.focus, width: 1.5);
+            }
+            if (states.contains(WidgetState.hovered)) {
+              return BorderSide(
+                color: isActive ? tokens.accentLabel : tokens.hairlineHi,
+              );
+            }
+            return BorderSide(
+              color: isActive ? tokens.accentLabel : tokens.border,
+            );
+          }),
         ),
         child: Text(
           m.label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontFamily: AppTheme.fontUI,
-            fontSize: 12,
-            fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
+          style: AppTheme.monoStyle(
+            context,
+            size: 11,
+            weight: isActive ? FontWeight.w600 : FontWeight.w500,
+            letterSpacing: 0.35,
+            color: isActive ? tokens.onActionSubtle : tokens.text,
           ),
         ),
       );
     }
 
-    final isWide = MediaQuery.of(context).size.width >= 680;
-    final canvasSize = isWide ? 320.0 : 212.0;
+    final media = MediaQuery.of(context);
+    final viewSize = media.size;
+    final viewH = viewSize.height;
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final isWide = viewSize.width >= 680 && viewH >= 560;
+    final compactHeight = viewH < 520;
+    final canvasSize = isWide
+        ? (viewH - 340).clamp(152.0, 300.0)
+        : (viewH * 0.22).clamp(152.0, 196.0);
+    final yearRailHeight = max(44.0, 26.0 * textScale);
 
     final diagram = LayoutBuilder(
       builder: (context, _) => GestureDetector(
@@ -179,82 +252,34 @@ class _SolarIndexSheetState extends State<_SolarIndexSheet> {
             _progress,
           ),
         ),
-        child: SolarIndexCanvas(
-          size: canvasSize,
-          selectedDate: _selected,
-          todayDate: _today,
-          exploredDates: exploredDates,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.grab,
+          child: SolarIndexCanvas(
+            size: canvasSize,
+            selectedDate: _selected,
+            todayDate: _today,
+            exploredDates: exploredDates,
+          ),
         ),
       ),
     );
 
     final hasCachedImage = cachedDay != null && (cachedDay['url'] as String? ?? '').isNotEmpty;
-    final previewBox = Container(
-      decoration: BoxDecoration(
-        color: tokens.surfaceRaised,
-        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
-        border: Border.all(color: tokens.border),
-      ),
-      padding: const EdgeInsets.all(10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Container(
-            width: 100,
-            height: 64,
-            decoration: BoxDecoration(
-              color: hasCachedImage ? const Color(0xFF07090E) : tokens.surface,
-              borderRadius: BorderRadius.circular(AppTheme.radiusHero),
-              border: hasCachedImage ? null : Border.all(color: tokens.border),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: hasCachedImage
-                ? ApodImage(
-                    url: cachedDay['url'] as String,
-                    thumbnailUrl: cachedDay['thumbnail_url'] as String?,
-                    isVideo: cachedDay['media_type'] == 'video',
-                    fit: BoxFit.contain,
-                    background: const Color(0xFF07090E),
-                    thumbnail: true,
-                  )
-                : Center(
-                    child: AppIconGlyph(
-                      AppGlyph.solarOrbit,
-                      size: 18,
-                      color: tokens.textSubtle,
-                    ),
-                  ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  iso,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontUI,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w500,
-                    fontFeatures: AppTheme.tabular,
-                    color: tokens.accentLabel,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  cachedDay != null && (cachedDay['title'] as String? ?? '').isNotEmpty
-                      ? cachedDay['title'] as String
-                      : (isEs ? 'Abrir observación de $iso' : 'Open APOD observation for $iso'),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleSmall?.copyWith(color: tokens.text),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+    final cachedTitle = cachedDay != null ? (cachedDay['title'] as String? ?? '') : '';
+    final previewBox = _SolarPreviewCard(
+      iso: iso,
+      title: cachedTitle.isNotEmpty
+          ? cachedTitle
+          : (isEs
+              ? 'Observación disponible en el archivo'
+              : 'Archival observation available'),
+      imageUrl: hasCachedImage ? cachedDay['url'] as String : null,
+      thumbnailUrl: hasCachedImage ? cachedDay['thumbnail_url'] as String? : null,
+      isVideo: cachedDay?['media_type'] == 'video',
+      onTap: () {
+        HapticFeedback.selectionClick();
+        Navigator.of(context).pop(_selected);
+      },
     );
 
     final stats = Column(
@@ -262,32 +287,38 @@ class _SolarIndexSheetState extends State<_SolarIndexSheet> {
       mainAxisSize: MainAxisSize.min,
       children: [
         _StatRow(
-          label: isEs ? 'Fecha seleccionada' : 'Selected date',
+          label: isEs ? 'FECHA SELECCIONADA' : 'SELECTED DATE',
           value: DateFormat.yMMMd(locale).format(_selected),
         ),
-        const SizedBox(height: 8),
+        Padding(
+          padding: EdgeInsets.symmetric(vertical: isWide ? 7 : 5),
+          child: Divider(color: tokens.border, height: 1),
+        ),
         _StatRow(
-          label: isEs ? 'Día del ciclo' : 'Day of year',
+          label: isEs ? 'DÍA DEL CICLO' : 'DAY OF YEAR',
           value: '$dayNumber / $daysInYear · $pct%',
         ),
-        const SizedBox(height: 8),
+        Padding(
+          padding: EdgeInsets.symmetric(vertical: isWide ? 7 : 5),
+          child: Divider(color: tokens.border, height: 1),
+        ),
         _StatRow(
-          label: isEs ? 'En caché local' : 'Cached archive',
+          label: isEs ? 'EN CACHÉ LOCAL' : 'CACHED ARCHIVE',
           value: '${exploredDates.length} ${isEs ? 'días' : 'days'}',
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: isWide ? 14 : 10),
         previewBox,
-        const SizedBox(height: 14),
+        SizedBox(height: isWide ? 14 : 10),
         Text(
-          isEs ? 'Referencias estacionales' : 'Orbital anchors',
-          style: TextStyle(
-            fontFamily: AppTheme.fontUI,
-            fontSize: 11.5,
-            fontWeight: FontWeight.w500,
+          (isEs ? 'REFERENCIAS ESTACIONALES' : 'ORBITAL ANCHORS'),
+          style: AppTheme.monoStyle(
+            context,
+            size: 10.5,
             color: tokens.textSubtle,
+            letterSpacing: 1.15,
           ),
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: isWide ? 8 : 6),
         Row(
           children: [
             Expanded(child: milestoneBtn(milestones[0])),
@@ -295,12 +326,190 @@ class _SolarIndexSheetState extends State<_SolarIndexSheet> {
             Expanded(child: milestoneBtn(milestones[1])),
           ],
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: isWide ? 8 : 6),
         Row(
           children: [
             Expanded(child: milestoneBtn(milestones[2])),
             const SizedBox(width: 8),
             Expanded(child: milestoneBtn(milestones[3])),
+          ],
+        ),
+      ],
+    );
+
+    final headerBlock = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (!isWide) ...[
+          Center(
+            child: Container(
+              width: 36,
+              height: 3,
+              decoration: BoxDecoration(
+                color: tokens.hairlineHi,
+                borderRadius: BorderRadius.circular(AppTheme.radiusPill),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    isEs
+                        ? 'ÓRBITA SOLAR ANUAL · ARCHIVO'
+                        : 'ANNUAL SOLAR ORBIT · ARCHIVE',
+                    style: AppTheme.monoStyle(
+                      context,
+                      size: 10.5,
+                      color: tokens.accentLabel,
+                      weight: FontWeight.w600,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    isEs ? 'Índice Solar' : 'Solar Index',
+                    style: AppTheme.editorialDisplay(
+                      context,
+                      size: isWide ? 38 : 30,
+                      height: 1.02,
+                      color: tokens.text,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: i10n.close,
+              onPressed: () => Navigator.of(context).pop(),
+              icon: const Icon(Icons.close_rounded, size: 20),
+            ),
+          ],
+        ),
+        SizedBox(height: isWide ? 6 : 4),
+        Text(
+          isEs
+              ? 'Arrastra sobre el analema o elige un año (1995–${_today.year}). Los puntos iluminados marcan días guardados en caché local.'
+              : 'Drag along the analemma or select any year (1995–${_today.year}). Highlighted nodes mark observations cached locally.',
+          style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted),
+        ),
+        SizedBox(height: isWide ? 10 : 8),
+        // Hairline horizontal year timeline (1995–present) with Cobalt bottom rule
+        Container(
+          height: yearRailHeight,
+          decoration: BoxDecoration(
+            border: Border(
+              top: BorderSide(color: tokens.border),
+              bottom: BorderSide(color: tokens.border),
+            ),
+          ),
+          child: ShaderMask(
+            shaderCallback: (bounds) => const LinearGradient(
+              stops: [0.0, 0.90, 1.0],
+              colors: [Colors.white, Colors.white, Colors.transparent],
+            ).createShader(bounds),
+            blendMode: BlendMode.dstIn,
+            child: ListView.separated(
+              controller: _yearScrollController,
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.only(right: 24),
+              itemCount: allYears.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 4),
+              itemBuilder: (_, idx) {
+                final y = allYears[idx];
+                return _YearTimelineTab(
+                  year: y,
+                  height: yearRailHeight,
+                  selected: y == _selected.year,
+                  onTap: () => _selectYear(y),
+                );
+              },
+            ),
+          ),
+        ),
+      ],
+    );
+
+    final ephemerisBody = isWide
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: dark ? tokens.background : tokens.surfaceRaised,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+                  border: Border.all(color: tokens.border),
+                ),
+                child: diagram,
+              ),
+              const SizedBox(width: 24),
+              Expanded(child: stats),
+            ],
+          )
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Center(
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: dark ? tokens.background : tokens.surfaceRaised,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+                    border: Border.all(color: tokens.border),
+                  ),
+                  child: diagram,
+                ),
+              ),
+              const SizedBox(height: 12),
+              stats,
+            ],
+          );
+
+    final footerBlock = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Divider(color: tokens.border, height: 1),
+        SizedBox(height: isWide ? 12 : 10),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 10,
+          children: [
+            if (widget.onOpenCalendar != null)
+              TextButton.icon(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  widget.onOpenCalendar!();
+                },
+                icon: AppIconGlyph(AppGlyph.calendarGrid, size: 15, color: tokens.accentLabel),
+                label: Text(i10n.chooseDate),
+              )
+            else
+              const SizedBox.shrink(),
+            FilledButton.icon(
+              onPressed: () {
+                HapticFeedback.selectionClick();
+                Navigator.of(context).pop(_selected);
+              },
+              style: FilledButton.styleFrom(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+                ),
+                minimumSize: const Size(0, 44),
+              ),
+              icon: AppIconGlyph(AppGlyph.arrowRight, size: 15, color: tokens.onAction),
+              label: Text('${i10n.openObservation} · ${DateFormat.MMMd(locale).format(_selected)}'),
+            ),
           ],
         ),
       ],
@@ -323,193 +532,258 @@ class _SolarIndexSheetState extends State<_SolarIndexSheet> {
         return KeyEventResult.ignored;
       },
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.90),
-        child: ClipRRect(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet)),
-          child: Container(
-            decoration: BoxDecoration(
-              color: tokens.surface,
-              border: Border(top: BorderSide(color: tokens.border)),
+        constraints: BoxConstraints(maxHeight: viewH * 0.90),
+        child: Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: tokens.surface,
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(AppTheme.radiusSheet),
             ),
-            padding: EdgeInsets.fromLTRB(
-              isWide ? 28 : 18,
-              12,
-              isWide ? 28 : 18,
-              16 + MediaQuery.of(context).padding.bottom,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            border: Border.all(color: tokens.border),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            isWide ? 28 : 18,
+            isWide ? 20 : 10,
+            isWide ? 28 : 18,
+            (isWide ? 16 : 12) + media.padding.bottom,
+          ),
+          child: compactHeight
+              ? SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      headerBlock,
+                      const SizedBox(height: 12),
+                      ephemerisBody,
+                      const SizedBox(height: 12),
+                      footerBlock,
+                    ],
+                  ),
+                )
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    headerBlock,
+                    SizedBox(height: isWide ? 14 : 10),
+                    Flexible(
+                      child: SingleChildScrollView(child: ephemerisBody),
+                    ),
+                    SizedBox(height: isWide ? 14 : 10),
+                    footerBlock,
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SolarPreviewCard extends StatefulWidget {
+  final String iso;
+  final String title;
+  final String? imageUrl;
+  final String? thumbnailUrl;
+  final bool isVideo;
+  final VoidCallback onTap;
+
+  const _SolarPreviewCard({
+    required this.iso,
+    required this.title,
+    required this.imageUrl,
+    required this.thumbnailUrl,
+    required this.isVideo,
+    required this.onTap,
+  });
+
+  @override
+  State<_SolarPreviewCard> createState() => _SolarPreviewCardState();
+}
+
+class _SolarPreviewCardState extends State<_SolarPreviewCard> {
+  bool _hovered = false;
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    final theme = Theme.of(context);
+    final hasCachedImage = widget.imageUrl != null && widget.imageUrl!.isNotEmpty;
+
+    return Semantics(
+      button: true,
+      label: '${widget.iso}. ${widget.title}',
+      child: Material(
+        color: tokens.surfaceRaised,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+          side: BorderSide(
+            color: _focused
+                ? tokens.focus
+                : _hovered
+                    ? tokens.hairlineHi
+                    : tokens.border,
+            width: _focused ? 1.5 : 1,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+          onHover: (v) {
+            if (_hovered != v) setState(() => _hovered = v);
+          },
+          onFocusChange: (v) {
+            if (_focused != v) setState(() => _focused = v);
+          },
+          onTap: widget.onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 3,
-                    decoration: BoxDecoration(
-                      color: tokens.hairlineHi,
-                      borderRadius: BorderRadius.circular(AppTheme.radiusPill),
-                    ),
+                Container(
+                  width: 96,
+                  height: 60,
+                  decoration: BoxDecoration(
+                    color: hasCachedImage ? const Color(0xFF050608) : tokens.surface,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+                    border: Border.all(color: tokens.border),
                   ),
+                  clipBehavior: Clip.antiAlias,
+                  child: hasCachedImage
+                      ? ApodImage(
+                          url: widget.imageUrl!,
+                          thumbnailUrl: widget.thumbnailUrl,
+                          isVideo: widget.isVideo,
+                          fit: BoxFit.contain,
+                          background: const Color(0xFF050608),
+                          thumbnail: true,
+                        )
+                      : Center(
+                          child: AppIconGlyph(
+                            AppGlyph.solarOrbit,
+                            size: 18,
+                            color: tokens.textSubtle,
+                          ),
+                        ),
                 ),
-                const SizedBox(height: 12),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            isEs
-                                ? 'Órbita solar anual · Archivo'
-                                : 'Annual Solar Orbit · Archive',
-                            style: TextStyle(
-                              fontFamily: AppTheme.fontUI,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color: tokens.accentLabel,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            isEs ? 'Índice Solar' : 'Solar Index',
-                            style: theme.textTheme.headlineMedium,
-                          ),
-                        ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        widget.iso,
+                        style: AppTheme.monoStyle(
+                          context,
+                          size: 11,
+                          color: tokens.accentLabel,
+                          weight: FontWeight.w600,
+                          letterSpacing: 1.0,
+                        ),
                       ),
-                    ),
-                    Transform.translate(
-                      offset: const Offset(8, -8),
-                      child: IconButton(
-                        tooltip: i10n.close,
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(Icons.close_rounded, size: 20),
+                      const SizedBox(height: 3),
+                      Text(
+                        widget.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(color: tokens.text),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  isEs
-                      ? 'Arrastra sobre el analema o elige un año (1995–${_today.year}). Los puntos iluminados marcan días guardados en caché local.'
-                      : 'Drag along the analemma or select any year (1995–${_today.year}). Highlighted nodes mark observations cached locally.',
-                  style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted),
-                ),
-                const SizedBox(height: 12),
-                // Complete 1995–today year rail with soft right-edge fade
-                SizedBox(
-                  height: 32,
-                  child: ShaderMask(
-                    shaderCallback: (bounds) => const LinearGradient(
-                      stops: [0.0, 0.90, 1.0],
-                      colors: [Colors.white, Colors.white, Colors.transparent],
-                    ).createShader(bounds),
-                    blendMode: BlendMode.dstIn,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.only(right: 20),
-                      itemCount: allYears.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 6),
-                      itemBuilder: (_, idx) {
-                        final y = allYears[idx];
-                        final sel = y == _selected.year;
-                        return GestureDetector(
-                          onTap: () => _selectYear(y),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: sel ? tokens.actionSubtle : tokens.background,
-                              borderRadius: BorderRadius.circular(7),
-                              border: Border.all(
-                                color: sel ? tokens.accentLabel : tokens.border,
-                              ),
-                            ),
-                            child: Text(
-                              '$y',
-                              style: TextStyle(
-                                fontFamily: AppTheme.fontUI,
-                                fontSize: 12,
-                                fontWeight: sel ? FontWeight.w600 : FontWeight.w500,
-                                fontFeatures: AppTheme.tabular,
-                                color: sel ? tokens.text : tokens.textSubtle,
-                              ),
-                            ),
-                          ),
-                        );
-                      },
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _YearTimelineTab extends StatefulWidget {
+  final int year;
+  final double height;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _YearTimelineTab({
+    required this.year,
+    required this.height,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  State<_YearTimelineTab> createState() => _YearTimelineTabState();
+}
+
+class _YearTimelineTabState extends State<_YearTimelineTab> {
+  bool _hovered = false;
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    final sel = widget.selected;
+    return Semantics(
+      button: true,
+      selected: sel,
+      label: '${widget.year}',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+          hoverColor: tokens.surfaceRaised.withValues(alpha: 0.45),
+          onHover: (v) {
+            if (_hovered != v) setState(() => _hovered = v);
+          },
+          onFocusChange: (v) {
+            if (_focused != v) setState(() => _focused = v);
+          },
+          onTap: widget.onTap,
+          child: Container(
+            height: widget.height,
+            constraints: const BoxConstraints(minWidth: 54),
+            decoration: _focused
+                ? BoxDecoration(
+                    borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+                    border: Border.all(color: tokens.focus, width: 1.5),
+                  )
+                : null,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Text(
+                    '${widget.year}',
+                    style: AppTheme.monoStyle(
+                      context,
+                      size: 12,
+                      weight: sel ? FontWeight.w600 : FontWeight.w400,
+                      letterSpacing: 0.6,
+                      color: sel || _hovered ? tokens.text : tokens.textSubtle,
                     ),
                   ),
                 ),
-                const SizedBox(height: 14),
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: isWide
-                        ? Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(16),
-                                decoration: BoxDecoration(
-                                  color: dark ? tokens.background : tokens.surfaceRaised,
-                                  borderRadius: BorderRadius.circular(AppTheme.radiusControl),
-                                  border: Border.all(color: tokens.border),
-                                ),
-                                child: diagram,
-                              ),
-                              const SizedBox(width: 24),
-                              Expanded(child: stats),
-                            ],
-                          )
-                        : Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Center(
-                                child: Container(
-                                  padding: const EdgeInsets.all(10),
-                                  decoration: BoxDecoration(
-                                    color: dark ? tokens.background : tokens.surfaceRaised,
-                                    borderRadius: BorderRadius.circular(AppTheme.radiusControl),
-                                    border: Border.all(color: tokens.border),
-                                  ),
-                                  child: diagram,
-                                ),
-                              ),
-                              const SizedBox(height: 14),
-                              stats,
-                            ],
-                          ),
+                Positioned(
+                  left: 6,
+                  right: 6,
+                  bottom: 0,
+                  height: 2,
+                  child: AnimatedContainer(
+                    duration: AppMotion.duration(context, AppMotion.micro),
+                    curve: AppMotion.orbitalCurve,
+                    color: sel
+                        ? tokens.accentLabel
+                        : _hovered
+                            ? tokens.hairlineHi
+                            : Colors.transparent,
                   ),
-                ),
-                const SizedBox(height: 14),
-                Divider(color: tokens.border, height: 1),
-                const SizedBox(height: 12),
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 12,
-                  runSpacing: 10,
-                  children: [
-                    if (widget.onOpenCalendar != null)
-                      TextButton.icon(
-                        onPressed: () {
-                          Navigator.of(context).pop();
-                          widget.onOpenCalendar!();
-                        },
-                        icon: AppIconGlyph(AppGlyph.calendarGrid, size: 15, color: tokens.accentLabel),
-                        label: Text(i10n.chooseDate),
-                      )
-                    else
-                      const SizedBox.shrink(),
-                    FilledButton.icon(
-                      onPressed: () {
-                        HapticFeedback.selectionClick();
-                        Navigator.of(context).pop(_selected);
-                      },
-                      icon: AppIconGlyph(AppGlyph.arrowRight, size: 15, color: tokens.onAction),
-                      label: Text('${i10n.openObservation} · ${DateFormat.MMMd(locale).format(_selected)}'),
-                    ),
-                  ],
                 ),
               ],
             ),
@@ -531,15 +805,38 @@ class _StatRow extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: AppTheme.monoStyle(context, size: 10.5, color: tokens.textSubtle)),
-        Text(value, style: AppTheme.monoStyle(context, size: 12, color: tokens.text, weight: FontWeight.w600)),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTheme.monoStyle(
+              context,
+              size: 10.5,
+              color: tokens.textSubtle,
+              letterSpacing: 1.0,
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Text(
+          value,
+          style: AppTheme.monoStyle(
+            context,
+            size: 12,
+            color: tokens.text,
+            weight: FontWeight.w600,
+            letterSpacing: 0.5,
+          ),
+        ),
       ],
     );
   }
 }
 
-/// Interactive canvas plotting the schematic annual Analemma path, Declination
-/// & Meridian axes, equinox/solstice labels, and visible cached observations.
+/// Interactive canvas plotting the schematic annual Analemma path, concentric
+/// celestial degree arcs (+23.4°, 0°, -23.4°), cardinal crosshair ticks,
+/// equinox/solstice labels, and visible cached observations.
 class SolarIndexCanvas extends StatelessWidget {
   final double size;
   final DateTime selectedDate;
@@ -611,12 +908,111 @@ class _SolarIndexPainter extends CustomPainter {
       s * 0.50,
     );
 
-    // Coordinate axes (Meridian + Celestial Equator)
+    final junPt = SolarTrajectory.pointAtProgress(
+      SolarTrajectory.progressForDate(DateTime(selectedDate.year, 6, 21)),
+      sq,
+    );
+    final decPt = SolarTrajectory.pointAtProgress(
+      SolarTrajectory.progressForDate(DateTime(selectedDate.year, 12, 21)),
+      sq,
+    );
+
+    // Subtle etched concentric celestial degree rings & declination arcs (0.08 ink alpha)
+    final etchPaint = Paint()
+      ..color = dotInk.withValues(alpha: 0.08)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.85;
+
+    for (final factor in const [0.22, 0.34, 0.45]) {
+      canvas.drawCircle(crossScaled, s * factor, etchPaint);
+    }
+
+    // Subtle arched celestial declination lines at +23.4° (Jun) and -23.4° (Dec)
+    final bow = s * 0.032;
+    final northArc = Path()
+      ..moveTo(8, junPt.dy + bow)
+      ..quadraticBezierTo(crossScaled.dx, junPt.dy - bow, s - 8, junPt.dy + bow);
+    canvas.drawPath(northArc, etchPaint);
+
+    final southArc = Path()
+      ..moveTo(8, decPt.dy - bow)
+      ..quadraticBezierTo(crossScaled.dx, decPt.dy + bow, s - 8, decPt.dy - bow);
+    canvas.drawPath(southArc, etchPaint);
+
+    // Coordinate axes (Meridian + 0° Celestial Equator)
     final axisPaint = Paint()
       ..color = axisColor
       ..strokeWidth = 1;
     canvas.drawLine(Offset(crossScaled.dx, 6), Offset(crossScaled.dx, s - 6), axisPaint);
     canvas.drawLine(Offset(6, crossScaled.dy), Offset(s - 6, crossScaled.dy), axisPaint);
+
+    // Cardinal crosshair tick marks along meridian & equator (0.08 ink alpha)
+    final tickPaint = Paint()
+      ..color = dotInk.withValues(alpha: 0.08)
+      ..strokeWidth = 1.0;
+    final step = s * 0.09;
+    for (var d = step; d < s * 0.46; d += step) {
+      const tickHalf = 3.0;
+      if (crossScaled.dy - d > 8) {
+        canvas.drawLine(
+          Offset(crossScaled.dx - tickHalf, crossScaled.dy - d),
+          Offset(crossScaled.dx + tickHalf, crossScaled.dy - d),
+          tickPaint,
+        );
+      }
+      if (crossScaled.dy + d < s - 8) {
+        canvas.drawLine(
+          Offset(crossScaled.dx - tickHalf, crossScaled.dy + d),
+          Offset(crossScaled.dx + tickHalf, crossScaled.dy + d),
+          tickPaint,
+        );
+      }
+      if (crossScaled.dx - d > 8) {
+        canvas.drawLine(
+          Offset(crossScaled.dx - d, crossScaled.dy - tickHalf),
+          Offset(crossScaled.dx - d, crossScaled.dy + tickHalf),
+          tickPaint,
+        );
+      }
+      if (crossScaled.dx + d < s - 8) {
+        canvas.drawLine(
+          Offset(crossScaled.dx + d, crossScaled.dy - tickHalf),
+          Offset(crossScaled.dx + d, crossScaled.dy + tickHalf),
+          tickPaint,
+        );
+      }
+    }
+
+    // Etched celestial declination labels (+23.4°, 0°, -23.4°) along left meridian edge
+    if (s >= 150) {
+      final degLabels = [
+        ('+23.4°', junPt.dy),
+        ('0°', crossScaled.dy),
+        ('-23.4°', decPt.dy),
+      ];
+      for (final (txt, y) in degLabels) {
+        final tp = TextPainter(
+          text: TextSpan(
+            text: txt,
+            style: TextStyle(
+              fontFamily: AppTheme.fontMono,
+              fontSize: 8.5,
+              fontWeight: FontWeight.w500,
+              fontFeatures: AppTheme.tabular,
+              color: mutedInk.withValues(alpha: 0.65),
+            ),
+          ),
+          textDirection: ui.TextDirection.ltr,
+        )..layout();
+        tp.paint(
+          canvas,
+          Offset(
+            5.0,
+            (y - tp.height - 2).clamp(3.0, s - tp.height - 3.0),
+          ),
+        );
+      }
+    }
 
     // Full annual analemma trace
     final path = SolarTrajectory.buildPath(sq);
@@ -669,8 +1065,8 @@ class _SolarIndexPainter extends CustomPainter {
           text: TextSpan(
             text: lbl,
             style: TextStyle(
-              fontFamily: AppTheme.fontUI,
-              fontSize: 10,
+              fontFamily: AppTheme.fontMono,
+              fontSize: 9.5,
               fontWeight: FontWeight.w500,
               color: mutedInk,
             ),
@@ -678,10 +1074,10 @@ class _SolarIndexPainter extends CustomPainter {
           textDirection: ui.TextDirection.ltr,
         )..layout();
         final Offset pos = switch (kind) {
-          1 => Offset(pt.dx + 12, pt.dy - tp.height - 2), // Jun Sol: upper right off halo & curve
-          3 => Offset(pt.dx - tp.width / 2, pt.dy + 9), // Dec Sol: cleanly below bottom curve
-          0 => Offset(pt.dx - tp.width - 10, pt.dy - tp.height - 5), // Mar Eq: left & above equator
-          _ => Offset(pt.dx + 10, pt.dy + 5), // Sep Eq: right & below equator
+          1 => Offset(pt.dx + 12, pt.dy - tp.height - 2),
+          3 => Offset(pt.dx - tp.width / 2, pt.dy + 9),
+          0 => Offset(pt.dx - tp.width - 10, pt.dy - tp.height - 5),
+          _ => Offset(pt.dx + 10, pt.dy + 5),
         };
         tp.paint(
           canvas,

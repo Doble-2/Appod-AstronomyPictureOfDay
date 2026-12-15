@@ -1,4 +1,4 @@
-import 'dart:math' show min;
+import 'dart:math' show max, min;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -8,7 +8,7 @@ import 'package:nasa_apod/data/firebase.dart';
 import 'package:nasa_apod/data/nasa.dart';
 import 'package:nasa_apod/l10n/app_localizations.dart';
 import 'package:nasa_apod/routes.dart';
-import 'package:nasa_apod/ui/brand/solar_trajectory.dart';
+import 'package:nasa_apod/ui/brand/brand_mark.dart';
 import 'package:nasa_apod/ui/responsive/responsive.dart';
 import 'package:nasa_apod/ui/theme/app_motion.dart';
 import 'package:nasa_apod/ui/theme/app_theme.dart';
@@ -24,6 +24,11 @@ import 'package:nasa_apod/utils/apod_dates.dart';
 import 'package:nasa_apod/utils/image_proxy.dart';
 import 'package:url_launcher/url_launcher.dart' as ul;
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
+
+bool _useWideDetail(BuildContext context) =>
+    context.isDesktop && MediaQuery.sizeOf(context).height >= 480;
+
+double _readingPanelWidth(double width) => (width * 0.36).clamp(368.0, 480.0);
 
 /// Museum monograph detail screen: full-bleed darkroom plate beside a quiet,
 /// architectural reading panel. Swiping left moves chronologically backward.
@@ -41,11 +46,14 @@ class _ApodViewState extends State<ApodView> {
   final _focus = FocusNode();
   final String? _ambientBefore = ambientPicture.value;
   late final int _dayCount = _today.difference(firstApodDate).inDays + 1;
-  late final PageController _pages = PageController(initialPage: _indexOf(widget.date ?? todayIso()));
+  late final PageController _pages =
+      PageController(initialPage: _indexOf(widget.date ?? todayIso()));
   List<String> _favorites = [];
 
-  int _indexOf(String date) => _today.difference(DateTime.parse(date)).inDays.clamp(0, _dayCount - 1);
-  String _dateAt(int index) => isoDate(DateTime(_today.year, _today.month, _today.day - index));
+  int _indexOf(String date) =>
+      _today.difference(DateTime.parse(date)).inDays.clamp(0, _dayCount - 1);
+  String _dateAt(int index) =>
+      isoDate(DateTime(_today.year, _today.month, _today.day - index));
 
   @override
   void initState() {
@@ -58,7 +66,8 @@ class _ApodViewState extends State<ApodView> {
   @override
   void dispose() {
     final before = _ambientBefore;
-    WidgetsBinding.instance.addPostFrameCallback((_) => ambientPicture.value = before);
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => ambientPicture.value = before);
     _pages.dispose();
     _focus.dispose();
     super.dispose();
@@ -70,7 +79,8 @@ class _ApodViewState extends State<ApodView> {
     final navigator = Navigator.of(context);
     final wasFavorite = _favorites.contains(date);
     HapticFeedback.lightImpact();
-    setState(() => wasFavorite ? _favorites.remove(date) : _favorites.add(date));
+    setState(
+        () => wasFavorite ? _favorites.remove(date) : _favorites.add(date));
     if (wasFavorite) {
       await AuthService().removeFavorite(date);
     } else {
@@ -92,14 +102,17 @@ class _ApodViewState extends State<ApodView> {
         i10n.favoriteAdded,
         icon: Icons.favorite_rounded,
         actionLabel: i10n.view,
-        onAction: () => navigator.pushNamedAndRemoveUntil(AppRoutes.favorites, (_) => false),
+        onAction: () => navigator.pushNamedAndRemoveUntil(
+            AppRoutes.favorites, (_) => false),
       );
     }
   }
 
   void _back() {
     final navigator = Navigator.of(context);
-    navigator.canPop() ? navigator.pop() : navigator.pushReplacementNamed(AppRoutes.home);
+    navigator.canPop()
+        ? navigator.pop()
+        : navigator.pushReplacementNamed(AppRoutes.home);
   }
 
   void _openDay(String? date) {
@@ -108,13 +121,16 @@ class _ApodViewState extends State<ApodView> {
     if (reduceMotion(context)) {
       _pages.jumpToPage(target);
     } else {
-      _pages.animateToPage(target, duration: const Duration(milliseconds: 360), curve: Curves.easeOutCubic);
+      _pages.animateToPage(target,
+          duration: const Duration(milliseconds: 360),
+          curve: Curves.easeOutCubic);
     }
   }
 
   void _onPageChanged(int index) {
     HapticFeedback.selectionClick();
-    AppRouterDelegate.maybeOf(context)?.replaceCurrentPath(context, AppRoutes.day(_dateAt(index)));
+    AppRouterDelegate.maybeOf(context)
+        ?.replaceCurrentPath(context, AppRoutes.day(_dateAt(index)));
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
@@ -136,10 +152,10 @@ class _ApodViewState extends State<ApodView> {
   Widget build(BuildContext context) {
     final i10n = AppLocalizations.of(context)!;
     final padding = MediaQuery.of(context).padding;
-    final isDesktop = context.isDesktop;
+    final isDesktop = _useWideDetail(context);
     final tokens = context.tokens;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: tokens.brightness == Brightness.dark
+      value: !isDesktop || tokens.brightness == Brightness.dark
           ? SystemUiOverlayStyle.light
           : SystemUiOverlayStyle.dark,
       child: Focus(
@@ -165,7 +181,8 @@ class _ApodViewState extends State<ApodView> {
                       isFavorite: _favorites.contains(date),
                       onToggleFavorite: () => _toggleFavorite(date),
                       onOpenDay: _openDay,
-                      isCurrent: () => _pages.hasClients && _pages.page?.round() == index,
+                      isCurrent: () =>
+                          _pages.hasClients && _pages.page?.round() == index,
                     );
                   },
                 ),
@@ -174,46 +191,82 @@ class _ApodViewState extends State<ApodView> {
                 top: padding.top + (isDesktop ? 14 : 12),
                 left: isDesktop ? 22 : 12,
                 child: isDesktop
-                    ? Semantics(
-                        button: true,
-                        label: MaterialLocalizations.of(context).backButtonTooltip,
-                        excludeSemantics: true,
-                        onTap: _back,
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
-                          hoverColor: const Color(0x1EFFFFFF),
-                          onTap: _back,
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(minHeight: 44),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const AppIconGlyph(AppGlyph.arrowLeft, size: 15, color: Color(0xFFD5DCF0)),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    i10n.today,
-                                    style: const TextStyle(
-                                      fontFamily: AppTheme.fontUI,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w500,
-                                      color: Color(0xFFD5DCF0),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      )
+                    ? _DesktopBackPill(label: i10n.today, onPressed: _back)
                     : GlassIconButton(
                         glyph: AppGlyph.arrowLeft,
-                        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                        tooltip:
+                            MaterialLocalizations.of(context).backButtonTooltip,
                         onPressed: _back,
                       ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DesktopBackPill extends StatefulWidget {
+  final String label;
+  final VoidCallback onPressed;
+
+  const _DesktopBackPill({required this.label, required this.onPressed});
+
+  @override
+  State<_DesktopBackPill> createState() => _DesktopBackPillState();
+}
+
+class _DesktopBackPillState extends State<_DesktopBackPill> {
+  bool _hovered = false;
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    const radius = BorderRadius.all(Radius.circular(AppTheme.radiusControl));
+    const color = Color(0xFFF4F1EA);
+    final reduce = reduceMotion(context);
+    return Semantics(
+      button: true,
+      label: MaterialLocalizations.of(context).backButtonTooltip,
+      excludeSemantics: true,
+      onTap: widget.onPressed,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: widget.onPressed,
+          onHover: (hovered) => setState(() => _hovered = hovered),
+          onFocusChange: (focused) => setState(() => _focused = focused),
+          child: AnimatedContainer(
+            duration: reduce ? Duration.zero : AppMotion.control,
+            curve: AppMotion.orbitalCurve,
+            transform: Matrix4.translationValues(
+              _hovered && !reduce ? -2 : 0,
+              0,
+              0,
+            ),
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xE6050608),
+              borderRadius: radius,
+              border: _focused
+                  ? Border.all(color: const Color(0xFF8AA8FF), width: 2)
+                  : Border.all(
+                      color: color.withValues(alpha: _hovered ? 0.42 : 0.22)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const AppIconGlyph(AppGlyph.arrowLeft, size: 15, color: color),
+                const SizedBox(width: 8),
+                Text(
+                  widget.label.toUpperCase(),
+                  style: AppTheme.monoStyle(context, color: color),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -273,14 +326,15 @@ class _DayPageState extends State<_DayPage> {
       if (translated != null) _translated = translated;
     });
     if (translated == null) {
-      toast.show(i10n.genericError, icon: Icons.error_outline_rounded, tone: ToastTone.error);
+      toast.show(i10n.genericError,
+          icon: Icons.error_outline_rounded, tone: ToastTone.error);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final i10n = AppLocalizations.of(context)!;
-    final isDesktop = context.isDesktop;
+    final isDesktop = _useWideDetail(context);
     return FutureBuilder<Map<String, dynamic>>(
       future: _day,
       builder: (context, snapshot) {
@@ -292,7 +346,8 @@ class _DayPageState extends State<_DayPage> {
             title: apodErrorTitle(i10n, code),
             body: apodErrorText(i10n, code),
             actionLabel: i10n.retry,
-            onAction: () => setState(() => _day = widget.service.getApod(widget.date)),
+            onAction: () =>
+                setState(() => _day = widget.service.getApod(widget.date)),
           );
         }
         final apod = snapshot.data;
@@ -304,37 +359,35 @@ class _DayPageState extends State<_DayPage> {
 
   Widget _phone(Map<String, dynamic> apod, AppLocalizations i10n) {
     final tokens = context.tokens;
-    final size = MediaQuery.of(context).size;
-    final padding = MediaQuery.of(context).padding;
-    final previous = shiftDay(widget.date, -1);
-    final next = shiftDay(widget.date, 1);
+    final size = MediaQuery.sizeOf(context);
+    final padding = MediaQuery.paddingOf(context);
+    final short = size.height < 480;
+    final minSheetSize = short ? 0.34 : 0.44;
+    final horizontalPadding = max(20.0, (size.width - 680) / 2);
+
     return Stack(
       children: [
         Positioned(
           top: 0,
           left: 0,
           right: 0,
-          height: size.height * 0.56,
+          height: size.height * (1 - minSheetSize),
           child: _Stage(
             apod: apod,
             date: widget.date,
             fit: BoxFit.cover,
-            radius: 0,
-            onOpenViewer: () => _openFullPlate(
-              context,
-              apod,
-              onPreviousDay: previous != null ? () => widget.onOpenDay(previous) : null,
-              onNextDay: next != null ? () => widget.onOpenDay(next) : null,
-            ),
+            onOpenViewer: () => _openViewer(apod),
           ),
         ),
         DraggableScrollableSheet(
-          initialChildSize: 0.52,
-          minChildSize: 0.44,
-          maxChildSize: 0.94,
+          initialChildSize: short ? 0.45 : 0.52,
+          minChildSize: minSheetSize,
+          maxChildSize: ((size.height - padding.top - 64) / size.height)
+              .clamp(0.55, 0.90),
           snap: true,
           builder: (context, controller) => ClipRRect(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet)),
+            borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(AppTheme.radiusSheet)),
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: tokens.background,
@@ -342,7 +395,12 @@ class _DayPageState extends State<_DayPage> {
               ),
               child: ListView(
                 controller: controller,
-                padding: EdgeInsets.fromLTRB(20, 10, 20, padding.bottom + 24),
+                padding: EdgeInsets.fromLTRB(
+                  horizontalPadding,
+                  10,
+                  horizontalPadding,
+                  padding.bottom + 24,
+                ),
                 children: [
                   Center(
                     child: Container(
@@ -351,22 +409,30 @@ class _DayPageState extends State<_DayPage> {
                       margin: const EdgeInsets.only(bottom: 16),
                       decoration: BoxDecoration(
                         color: tokens.hairlineHi,
-                        borderRadius: BorderRadius.circular(AppTheme.radiusPill),
+                        borderRadius:
+                            BorderRadius.circular(AppTheme.radiusPill),
                       ),
                     ),
                   ),
-                  Row(
-                    children: [
-                      Expanded(child: _dateLabel(context)),
-                      _inlineTools(apod, i10n),
-                    ],
-                  ),
+                  _dateLabel(context),
                   const SizedBox(height: 12),
-                  ..._story(apod, i10n, titleSize: 30, includeDate: false, includeFullPlateAction: true),
+                  ..._story(apod, i10n, titleSize: 34, wide: false),
                   const SizedBox(height: 24),
-                  _folioNav(apod, i10n),
+                  Divider(color: tokens.border, height: 1),
+                  _folioNav(i10n, slotPadding: 4),
                 ],
               ),
+            ),
+          ),
+        ),
+        Positioned(
+          top: padding.top + 12,
+          right: 12,
+          child: Theme(
+            data: AppTheme.dark,
+            child: Builder(
+              builder: (context) =>
+                  _inlineTools(context, apod, i10n, floating: true),
             ),
           ),
         ),
@@ -375,74 +441,78 @@ class _DayPageState extends State<_DayPage> {
   }
 
   Widget _wide(Map<String, dynamic> apod, AppLocalizations i10n) {
-    final padding = MediaQuery.of(context).padding;
+    final padding = MediaQuery.paddingOf(context);
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final panelWidth = _readingPanelWidth(screenWidth);
+    final readingPadding = screenWidth < 1100 ? 24.0 : 36.0;
+    final titleSize = screenWidth < 1100 ? 42.0 : 48.0;
     final tokens = context.tokens;
-    final dark = tokens.brightness == Brightness.dark;
-    final stageBg = dark ? const Color(0xCC06070B) : const Color(0xFF07090E);
-    final previous = shiftDay(widget.date, -1);
-    final next = shiftDay(widget.date, 1);
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Uninterrupted spectral darkroom stage beside calm paper/obsidian monograph
         Expanded(
-          child: Stack(
-            children: [
-              const Positioned.fill(child: SpectralAtmosphereBackdrop()),
-              Positioned.fill(
-                child: ColoredBox(
-                  color: stageBg,
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(32, padding.top + 64, 32, padding.bottom + 32),
-                    child: _Stage(
-                      apod: apod,
-                      date: widget.date,
-                      fit: BoxFit.contain,
-                      radius: 0,
-                      backdrop: Colors.transparent,
-                      onOpenViewer: () => _openFullPlate(
-                        context,
-                        apod,
-                        onPreviousDay: previous != null ? () => widget.onOpenDay(previous) : null,
-                        onNextDay: next != null ? () => widget.onOpenDay(next) : null,
+          child: Theme(
+            data: AppTheme.dark,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                const SpectralAtmosphereBackdrop(),
+                const ColoredBox(color: Color(0x99050608)),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                      24, padding.top + 68, 24, padding.bottom + 24),
+                  child: CustomPaint(
+                    foregroundPainter: const PlateRegistrationPainter(
+                        color: Color(0x66F4F1EA)),
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: _Stage(
+                        apod: apod,
+                        date: widget.date,
+                        fit: BoxFit.contain,
+                        backdrop: Colors.transparent,
+                        onOpenViewer: () => _openViewer(apod),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         Container(width: 1, color: tokens.border),
         // Right solid editorial monograph column (zero card wrapper)
         SizedBox(
-          width: 472,
+          width: panelWidth,
           child: ColoredBox(
             color: tokens.background,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: EdgeInsets.fromLTRB(36, padding.top + 14, 24, 14),
+                  padding: EdgeInsets.fromLTRB(14, padding.top + 14, 14, 14),
                   child: Row(
                     children: [
-                      Expanded(child: _dateLabel(context)),
-                      _inlineTools(apod, i10n),
+                      Expanded(child: _dateLabel(context, showBrandMark: true)),
+                      const SizedBox(width: 8),
+                      _inlineTools(context, apod, i10n),
                     ],
                   ),
                 ),
                 Divider(color: tokens.border, height: 1),
                 Expanded(
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(36, 32, 36, 32),
-                    children: _story(apod, i10n, titleSize: 40, includeDate: false, includeFullPlateAction: true),
+                    padding: EdgeInsets.symmetric(
+                        horizontal: readingPadding, vertical: 32),
+                    children:
+                        _story(apod, i10n, titleSize: titleSize, wide: true),
                   ),
                 ),
                 Divider(color: tokens.border, height: 1),
                 Padding(
                   padding: EdgeInsets.only(bottom: padding.bottom),
-                  child: _folioNav(apod, i10n),
+                  child: _folioNav(i10n),
                 ),
               ],
             ),
@@ -452,50 +522,43 @@ class _DayPageState extends State<_DayPage> {
     );
   }
 
-  Widget _dateLabel(BuildContext context) {
+  Widget _dateLabel(BuildContext context, {bool showBrandMark = false}) {
     final tokens = context.tokens;
-    final dark = tokens.brightness == Brightness.dark;
     final locale = Localizations.localeOf(context).languageCode;
     final parsed = DateTime.tryParse(widget.date) ?? DateTime.now();
-    final startOfYear = DateTime(parsed.year, 1, 1);
-    final dayNum = parsed.difference(startOfYear).inDays + 1;
+    final dayNum = DateTime.utc(parsed.year, parsed.month, parsed.day)
+            .difference(DateTime.utc(parsed.year))
+            .inDays +
+        1;
     final isEs = locale == 'es';
-    final stamp = '${isEs ? 'Día' : 'Day'} ${dayNum.toString().padLeft(3, '0')}';
+    final stamp =
+        '${isEs ? 'Día' : 'Day'} ${dayNum.toString().padLeft(3, '0')}';
     return Semantics(
       button: true,
       label: isEs ? 'Abrir Índice Solar' : 'Open Solar Index',
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+      child: _ReadingControl(
         onTap: () async {
           final picked = await showSolarIndex(context, selectedDate: parsed);
           if (picked != null && mounted) {
             widget.onOpenDay(isoDate(picked));
           }
         },
-        child: Padding(
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Row(
             children: [
-              SolarTrajectoryIndicator(
-                size: 16,
-                mode: SolarTrajectoryMode.daily,
-                date: parsed,
-                solarGradient: dark,
-                trackColor: dark ? null : tokens.text.withValues(alpha: 0.88),
-                dotColor: tokens.accentLabel,
-              ),
-              const SizedBox(width: 8),
+              if (showBrandMark) ...[
+                const BrandMark(size: 16),
+                const SizedBox(width: 8),
+              ],
               Expanded(
                 child: Text(
-                  '$stamp · ${longDate(widget.date, locale)}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontUI,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w500,
-                    fontFeatures: AppTheme.tabular,
-                    color: tokens.accentLabel,
+                  '$stamp · ${shortDate(widget.date, locale)}'.toUpperCase(),
+                  style: AppTheme.monoStyle(
+                    context,
+                    color: tokens.text,
+                    letterSpacing: 0.2,
                   ),
                 ),
               ),
@@ -506,46 +569,82 @@ class _DayPageState extends State<_DayPage> {
     );
   }
 
-  /// Quiet architectural utility icons (zero redundant fullscreen button).
-  Widget _inlineTools(Map<String, dynamic> apod, AppLocalizations i10n) {
+  Widget _inlineTools(
+    BuildContext context,
+    Map<String, dynamic> apod,
+    AppLocalizations i10n, {
+    bool floating = false,
+  }) {
     final tokens = context.tokens;
-    final isFavorite = widget.isFavorite;
     final isImage = apod['media_type'] == 'image';
+    final background = floating ? const Color(0xE6050608) : Colors.transparent;
+    const radius = BorderRadius.all(Radius.circular(AppTheme.radiusControl));
+    final style = IconButton.styleFrom(
+      minimumSize: const Size.square(44),
+      backgroundColor: background,
+      shape: const RoundedRectangleBorder(borderRadius: radius),
+    ).copyWith(
+      side: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.focused)) {
+          return BorderSide(color: tokens.focus, width: 2);
+        }
+        return BorderSide(
+          color: states.contains(WidgetState.hovered)
+              ? tokens.hairlineHi
+              : tokens.controlBorder,
+        );
+      }),
+    );
+    final favorite = FavoriteToggle(
+      saved: widget.isFavorite,
+      onToggle: widget.onToggleFavorite,
+      bordered: true,
+      compact: true,
+    );
+
+    Widget action(AppGlyph glyph, String tooltip, VoidCallback onPressed) =>
+        IconButton.outlined(
+          tooltip: tooltip,
+          onPressed: onPressed,
+          style: style,
+          icon: AppIconGlyph(glyph, size: 17, color: tokens.text),
+        );
+
     return Row(
       mainAxisSize: MainAxisSize.min,
+      spacing: 4,
       children: [
-        IconButton(
-          tooltip: isFavorite ? i10n.removeFromFavorites : i10n.addToFavorites,
-          onPressed: widget.onToggleFavorite,
-          icon: AnimatedSwitcher(
-            duration: reduceMotion(context) ? Duration.zero : AppMotion.control,
-            switchInCurve: AppMotion.orbitalCurve,
-            transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
-            child: AppIconGlyph(
-              isFavorite ? AppGlyph.bookmarkPlateFilled : AppGlyph.bookmarkPlate,
-              key: ValueKey(isFavorite),
-              size: 17,
-              color: isFavorite ? tokens.accentLabel : tokens.text,
-            ),
-          ),
-        ),
-        IconButton(
-          tooltip: i10n.share,
-          onPressed: () => _share(apod),
-          icon: AppIconGlyph(AppGlyph.shareUp, size: 17, color: tokens.text),
-        ),
+        if (floating && isImage)
+          action(
+              AppGlyph.reticle, i10n.viewFullScreen, () => _openViewer(apod)),
+        if (floating)
+          DecoratedBox(
+            decoration: BoxDecoration(color: background, borderRadius: radius),
+            child: favorite,
+          )
+        else
+          favorite,
+        action(AppGlyph.shareUp, i10n.share, () => _share(apod)),
         if (isImage)
-          IconButton(
-            tooltip: i10n.downloadApod,
-            onPressed: () => _download(apod),
-            icon: AppIconGlyph(AppGlyph.downloadTray, size: 17, color: tokens.text),
-          ),
+          action(
+              AppGlyph.downloadTray, i10n.downloadApod, () => _download(apod)),
       ],
     );
   }
 
+  void _openViewer(Map<String, dynamic> apod) {
+    final previous = shiftDay(widget.date, -1);
+    final next = shiftDay(widget.date, 1);
+    _openFullPlate(
+      context,
+      apod,
+      onPreviousDay: previous != null ? () => widget.onOpenDay(previous) : null,
+      onNextDay: next != null ? () => widget.onOpenDay(next) : null,
+    );
+  }
+
   /// Split editorial bottom folio navigation (`< Previous day | Next day >`).
-  Widget _folioNav(Map<String, dynamic> apod, AppLocalizations i10n) {
+  Widget _folioNav(AppLocalizations i10n, {double slotPadding = 20}) {
     final tokens = context.tokens;
     final locale = Localizations.localeOf(context).languageCode;
     final previous = shiftDay(widget.date, -1);
@@ -558,23 +657,28 @@ class _DayPageState extends State<_DayPage> {
       required bool leadingIcon,
       required VoidCallback? onTap,
     }) {
+      final color =
+          onTap == null ? tokens.textMuted.withValues(alpha: 0.3) : tokens.text;
       return Expanded(
-        child: InkWell(
+        child: _ReadingControl(
           onTap: onTap,
           child: Container(
             height: 64,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: EdgeInsets.symmetric(horizontal: slotPadding),
             child: Row(
-              mainAxisAlignment: leadingIcon ? MainAxisAlignment.start : MainAxisAlignment.end,
+              mainAxisAlignment:
+                  leadingIcon ? MainAxisAlignment.start : MainAxisAlignment.end,
               children: [
                 if (leadingIcon) ...[
-                  Icon(icon, size: 18, color: onTap == null ? tokens.textMuted.withValues(alpha: 0.3) : tokens.text),
-                  const SizedBox(width: 10),
+                  Icon(icon, size: 18, color: color),
+                  const SizedBox(width: 6),
                 ],
                 Flexible(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: leadingIcon ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+                    crossAxisAlignment: leadingIcon
+                        ? CrossAxisAlignment.start
+                        : CrossAxisAlignment.end,
                     children: [
                       Text(
                         label,
@@ -584,7 +688,7 @@ class _DayPageState extends State<_DayPage> {
                           fontFamily: AppTheme.fontUI,
                           fontSize: 13,
                           fontWeight: FontWeight.w500,
-                          color: onTap == null ? tokens.textMuted.withValues(alpha: 0.3) : tokens.text,
+                          color: color,
                         ),
                       ),
                       if (dateHint != null) ...[
@@ -593,12 +697,10 @@ class _DayPageState extends State<_DayPage> {
                           dateHint,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontUI,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w400,
-                            fontFeatures: AppTheme.tabular,
+                          style: AppTheme.monoStyle(
+                            context,
                             color: tokens.textSubtle,
+                            letterSpacing: 0.2,
                           ),
                         ),
                       ],
@@ -606,8 +708,8 @@ class _DayPageState extends State<_DayPage> {
                   ),
                 ),
                 if (!leadingIcon) ...[
-                  const SizedBox(width: 10),
-                  Icon(icon, size: 18, color: onTap == null ? tokens.textMuted.withValues(alpha: 0.3) : tokens.text),
+                  const SizedBox(width: 6),
+                  Icon(icon, size: 18, color: color),
                 ],
               ],
             ),
@@ -660,86 +762,115 @@ class _DayPageState extends State<_DayPage> {
     Map<String, dynamic> apod,
     AppLocalizations i10n, {
     required double titleSize,
-    bool includeDate = true,
-    bool includeFullPlateAction = true,
+    required bool wide,
   }) {
-    final theme = Theme.of(context);
     final tokens = context.tokens;
     final locale = Localizations.localeOf(context).languageCode;
-    final credit = (apod['copyright'] as String?)?.replaceAll('\n', ' ').trim() ?? '';
+    final credit =
+        (apod['copyright'] as String?)?.replaceAll('\n', ' ').trim() ?? '';
     final explanation = (apod['explanation'] ?? '') as String;
     final text = _translated ?? explanation;
+    final prose = Theme.of(context).textTheme.bodyLarge?.copyWith(
+          fontFamily: AppTheme.fontUI,
+          fontSize: 15.5,
+          height: 1.72,
+        );
     return [
-      if (includeDate) ...[
-        _dateLabel(context),
-        const SizedBox(height: 12),
-      ],
       Text(
         (apod['title'] ?? '') as String,
         style: AppTheme.editorialDisplay(
           context,
           size: titleSize,
-          height: 1.06,
-          color: tokens.text,
+          height: wide ? 0.98 : 1.02,
         ),
       ),
-      const SizedBox(height: 16),
+      const SizedBox(height: 20),
+      Divider(color: tokens.border, height: 1),
+      const SizedBox(height: 20),
       if (credit.isNotEmpty) ...[
         Text(
           '${i10n.imageCredit}: $credit',
-          style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted, height: 1.45),
+          style: AppTheme.monoStyle(context,
+              color: tokens.textMuted, letterSpacing: 0.2),
         ),
         const SizedBox(height: 20),
       ],
-      Align(
-        alignment: Alignment.centerLeft,
-        child: Container(width: 44, height: 1, color: tokens.hairlineHi),
-      ),
-      const SizedBox(height: 20),
-      if (context.isDesktop)
-        SelectableText(text, style: theme.textTheme.bodyLarge?.copyWith(height: 1.66))
+      if (wide)
+        SelectableText(text, style: prose)
       else
-        Text(text, style: theme.textTheme.bodyLarge?.copyWith(height: 1.66)),
+        Text(text, style: prose),
       if (locale != 'en' && _translated == null) ...[
         const SizedBox(height: 12),
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton.icon(
-            onPressed: _translating ? null : () => _translate(explanation, i10n),
+            onPressed:
+                _translating ? null : () => _translate(explanation, i10n),
             icon: _translating
-                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.translate_rounded, size: 18),
             label: Text(_translating ? i10n.translating : i10n.translate),
           ),
         ),
       ],
-      if (includeFullPlateAction && apod['media_type'] == 'image') ...[
+      if (apod['media_type'] == 'image') ...[
         const SizedBox(height: 24),
         Align(
           alignment: Alignment.centerLeft,
-          child: OutlinedButton(
-            onPressed: () {
-              final previous = shiftDay(widget.date, -1);
-              final next = shiftDay(widget.date, 1);
-              _openFullPlate(
-                context,
-                apod,
-                onPreviousDay: previous != null ? () => widget.onOpenDay(previous) : null,
-                onNextDay: next != null ? () => widget.onOpenDay(next) : null,
-              );
-            },
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(i10n.viewFullScreen),
-                const SizedBox(width: 8),
-                AppIconGlyph(AppGlyph.reticle, size: 14, color: tokens.text),
-              ],
-            ),
+          child: OutlinedButton.icon(
+            onPressed: () => _openViewer(apod),
+            iconAlignment: IconAlignment.end,
+            icon: AppIconGlyph(AppGlyph.reticle, size: 14, color: tokens.text),
+            label: Text(i10n.viewFullScreen),
           ),
         ),
       ],
     ];
+  }
+}
+
+class _ReadingControl extends StatefulWidget {
+  final VoidCallback? onTap;
+  final Widget child;
+
+  const _ReadingControl({required this.onTap, required this.child});
+
+  @override
+  State<_ReadingControl> createState() => _ReadingControlState();
+}
+
+class _ReadingControlState extends State<_ReadingControl> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    const radius = BorderRadius.all(Radius.circular(AppTheme.radiusControl));
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        border: Border.all(
+          color: _focused && widget.onTap != null
+              ? tokens.focus
+              : Colors.transparent,
+          width: 2,
+        ),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: radius,
+          hoverColor: tokens.actionSubtle,
+          onTap: widget.onTap,
+          onFocusChange: (focused) => setState(() => _focused = focused),
+          child: widget.child,
+        ),
+      ),
+    );
   }
 }
 
@@ -753,12 +884,23 @@ void _openFullPlate(
   Navigator.of(context).push(
     PageRouteBuilder<void>(
       opaque: false,
-      barrierColor: const Color(0xFF090B10),
-      pageBuilder: (context, _, __) => ObservationViewer(
-        apod: apod,
-        onPreviousDay: onPreviousDay,
-        onNextDay: onNextDay,
-      ),
+      barrierColor: const Color(0xFF040507),
+      pageBuilder: (context, _, __) {
+        VoidCallback? popThenOpen(VoidCallback? openDay) {
+          if (openDay == null) return null;
+          return () {
+            if (ModalRoute.of(context)?.isCurrent != true) return;
+            Navigator.of(context).pop();
+            openDay();
+          };
+        }
+
+        return ObservationViewer(
+          apod: apod,
+          onPreviousDay: popThenOpen(onPreviousDay),
+          onNextDay: popThenOpen(onNextDay),
+        );
+      },
       transitionsBuilder: (context, animation, _, child) =>
           FadeTransition(opacity: animation, child: child),
     ),
@@ -770,56 +912,73 @@ class _Loading extends StatelessWidget {
   final bool wide;
   const _Loading({required this.wide});
 
-  static const _story = SingleChildScrollView(
-    padding: EdgeInsets.fromLTRB(36, 42, 36, 16),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(width: 120, child: Skeleton(height: 12)),
-        SizedBox(height: 18),
-        Skeleton(height: 44),
-        SizedBox(height: 24),
-        Skeleton(height: 12),
-        SizedBox(height: 10),
-        Skeleton(height: 12),
-        SizedBox(height: 10),
-        SizedBox(width: 200, child: Skeleton(height: 12)),
-      ],
-    ),
-  );
+  Widget _story(double horizontalPadding) => SingleChildScrollView(
+        padding:
+            EdgeInsets.fromLTRB(horizontalPadding, 42, horizontalPadding, 16),
+        child: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(width: 120, child: Skeleton(height: 12)),
+            SizedBox(height: 18),
+            Skeleton(height: 44),
+            SizedBox(height: 24),
+            Skeleton(height: 12),
+            SizedBox(height: 10),
+            Skeleton(height: 12),
+            SizedBox(height: 10),
+            SizedBox(width: 200, child: Skeleton(height: 12)),
+          ],
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
     if (wide) {
-      return const Row(
+      final screenWidth = MediaQuery.sizeOf(context).width;
+      final panelWidth = _readingPanelWidth(screenWidth);
+      return Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [Expanded(child: Skeleton(radius: 0)), SizedBox(width: 480, child: _story)],
+        children: [
+          const Expanded(child: Skeleton(radius: 0)),
+          SizedBox(
+              width: panelWidth, child: _story(screenWidth < 1100 ? 24 : 36)),
+        ],
       );
     }
-    return const Column(children: [Expanded(flex: 3, child: Skeleton(radius: 0)), Expanded(flex: 2, child: _story)]);
+    return Column(children: [
+      const Expanded(flex: 3, child: Skeleton(radius: 0)),
+      Expanded(flex: 2, child: _story(36)),
+    ]);
   }
 }
 
 /// The photograph. Tapping it opens [ObservationViewer].
-class _Stage extends StatelessWidget {
+class _Stage extends StatefulWidget {
   final Map<String, dynamic> apod;
   final String date;
   final BoxFit fit;
-  final double radius;
   final Color backdrop;
-  final VoidCallback? onOpenViewer;
+  final VoidCallback onOpenViewer;
   const _Stage({
     required this.apod,
     required this.date,
     required this.fit,
-    required this.radius,
+    required this.onOpenViewer,
     this.backdrop = Colors.black,
-    this.onOpenViewer,
   });
+
+  @override
+  State<_Stage> createState() => _StageState();
+}
+
+class _StageState extends State<_Stage> {
+  bool _hovered = false;
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
     final i10n = AppLocalizations.of(context)!;
+    final apod = widget.apod;
     final Widget child;
     if (apod['media_type'] != 'image') {
       child = ColoredBox(
@@ -835,29 +994,99 @@ class _Stage extends StatelessWidget {
         ),
       );
     } else {
+      final reduce = reduceMotion(context);
+      final wide = _useWideDetail(context);
+      final showHint = wide && _hovered;
       child = ColoredBox(
-        color: backdrop,
+        color: widget.backdrop,
         child: Semantics(
           button: true,
           label: i10n.viewFullScreen,
           child: InkWell(
-            onTap: onOpenViewer ?? () => _openFullPlate(context, apod),
+            onTap: widget.onOpenViewer,
+            onHover: (hovered) => setState(() => _hovered = hovered),
+            onFocusChange: (focused) => setState(() => _focused = focused),
             mouseCursor: SystemMouseCursors.zoomIn,
-            child: Hero(
-              tag: 'apod-$date',
-              flightShuttleBuilder: roundedFlight,
-              child: ApodImage(
-                url: apod['url'] as String,
-                fit: fit,
-                background: backdrop,
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                border: _focused
+                    ? Border.all(color: context.tokens.focus, width: 2)
+                    : null,
+              ),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ClipRect(
+                    child: AnimatedScale(
+                      scale: showHint && !reduce ? 1.008 : 1.0,
+                      duration: reduce ? Duration.zero : AppMotion.control,
+                      curve: AppMotion.orbitalCurve,
+                      child: Hero(
+                        tag: 'apod-${widget.date}',
+                        flightShuttleBuilder: roundedFlight,
+                        child: ApodImage(
+                          url: apod['url'] as String,
+                          fit: widget.fit,
+                          background: widget.backdrop,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (wide)
+                    Positioned(
+                      right: 12,
+                      top: 12,
+                      child: ExcludeSemantics(
+                        child: AnimatedOpacity(
+                          opacity: showHint ? 1.0 : 0.0,
+                          duration: reduce
+                              ? Duration.zero
+                              : const Duration(milliseconds: 160),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: const Color(0xE6050608),
+                              borderRadius:
+                                  BorderRadius.circular(AppTheme.radiusControl),
+                              border:
+                                  Border.all(color: AppTokens.dark.hairlineHi),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const AppIconGlyph(
+                                  AppGlyph.reticle,
+                                  size: 13,
+                                  color: Color(0xFFF4F1EA),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  Localizations.localeOf(context)
+                                              .languageCode ==
+                                          'es'
+                                      ? 'INSPECCIONAR ↗'
+                                      : 'INSPECT ↗',
+                                  style: AppTheme.monoStyle(
+                                    context,
+                                    color: AppTokens.dark.text,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
         ),
       );
     }
-    if (radius <= 0) return child;
-    return ClipRRect(borderRadius: BorderRadius.circular(radius), child: child);
+    return child;
   }
 }
 
@@ -943,19 +1172,20 @@ class _ObservationViewerState extends State<ObservationViewer>
     if (url.isEmpty || _probedUrl == url) return;
     _probedUrl = url;
     _detachSizeListener();
-    final ImageProvider<Object> fallbackProvider = _useHd && _hasHd
-        ? NetworkImage(url)
-        : CachedNetworkImageProvider(url);
+    final ImageProvider<Object> fallbackProvider =
+        _useHd && _hasHd ? NetworkImage(url) : CachedNetworkImageProvider(url);
     final ImageProvider<Object> provider =
         ApodImage.overrideProviderFor(url) ?? fallbackProvider;
     final stream = provider.resolve(createLocalImageConfiguration(context));
     late ImageStreamListener listener;
     listener = ImageStreamListener(
       (info, syncCall) {
-        final sz = Size(info.image.width.toDouble(), info.image.height.toDouble());
+        final sz =
+            Size(info.image.width.toDouble(), info.image.height.toDouble());
         void apply() {
           if (mounted) setState(() => _decodedPixelSize = sz);
         }
+
         if (syncCall) {
           WidgetsBinding.instance.addPostFrameCallback((_) => apply());
         } else {
@@ -989,7 +1219,8 @@ class _ObservationViewerState extends State<ObservationViewer>
         viewport.height <= 0) {
       return 2.5;
     }
-    final containedScale = min(viewport.width / img.width, viewport.height / img.height);
+    final containedScale =
+        min(viewport.width / img.width, viewport.height / img.height);
     if (containedScale <= 0) return 2.5;
     return (1.0 / (dpr * containedScale)).clamp(1.0, 8.0);
   }
@@ -999,7 +1230,8 @@ class _ObservationViewerState extends State<ObservationViewer>
       _zoom.stop();
       _transform.value = target;
     } else {
-      _zoomAnimation = Matrix4Tween(begin: _transform.value, end: target).animate(
+      _zoomAnimation =
+          Matrix4Tween(begin: _transform.value, end: target).animate(
         CurvedAnimation(parent: _zoom, curve: AppMotion.orbitalCurve),
       );
       _zoom.forward(from: 0);
@@ -1045,27 +1277,34 @@ class _ObservationViewerState extends State<ObservationViewer>
     _probeImageSize();
   }
 
-  KeyEventResult _onKey(KeyEvent event, Size viewport, double dpr) {
+  KeyEventResult _onKey(KeyEvent event, Size viewport, double oneScale) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
     if (key == LogicalKeyboardKey.escape) {
       Navigator.of(context).pop();
-    } else if (key == LogicalKeyboardKey.arrowLeft && widget.onPreviousDay != null) {
+    } else if (key == LogicalKeyboardKey.arrowLeft &&
+        widget.onPreviousDay != null) {
       widget.onPreviousDay!();
-    } else if (key == LogicalKeyboardKey.arrowRight && widget.onNextDay != null) {
+    } else if (key == LogicalKeyboardKey.arrowRight &&
+        widget.onNextDay != null) {
       widget.onNextDay!();
     } else if (key == LogicalKeyboardKey.keyF ||
         key == LogicalKeyboardKey.digit0 ||
         key == LogicalKeyboardKey.numpad0) {
       _zoomToScaleCentered(1.0, viewport);
-    } else if (key == LogicalKeyboardKey.digit1 || key == LogicalKeyboardKey.numpad1) {
-      _zoomToScaleCentered(_oneToOneScale(viewport, dpr), viewport);
+    } else if (key == LogicalKeyboardKey.digit1 ||
+        key == LogicalKeyboardKey.numpad1) {
+      _zoomToScaleCentered(oneScale, viewport);
     } else if (key == LogicalKeyboardKey.keyH && _hasHd) {
       _toggleHd();
-    } else if (key == LogicalKeyboardKey.equal || key == LogicalKeyboardKey.numpadAdd) {
-      _zoomToScaleCentered(_transform.value.getMaxScaleOnAxis() * 1.4, viewport);
-    } else if (key == LogicalKeyboardKey.minus || key == LogicalKeyboardKey.numpadSubtract) {
-      _zoomToScaleCentered(_transform.value.getMaxScaleOnAxis() / 1.4, viewport);
+    } else if (key == LogicalKeyboardKey.equal ||
+        key == LogicalKeyboardKey.numpadAdd) {
+      _zoomToScaleCentered(
+          _transform.value.getMaxScaleOnAxis() * 1.4, viewport);
+    } else if (key == LogicalKeyboardKey.minus ||
+        key == LogicalKeyboardKey.numpadSubtract) {
+      _zoomToScaleCentered(
+          _transform.value.getMaxScaleOnAxis() / 1.4, viewport);
     } else if (key == LogicalKeyboardKey.space) {
       setState(() => _showHud = !_showHud);
     } else {
@@ -1080,14 +1319,19 @@ class _ObservationViewerState extends State<ObservationViewer>
     final apod = widget.apod;
     final date = (apod['date'] ?? '') as String;
     final title = (apod['title'] ?? '') as String;
-    final credit = (apod['copyright'] as String?)?.replaceAll('\n', ' ').trim() ?? '';
-    final isEs = Localizations.localeOf(context).languageCode == 'es';
+    final credit =
+        (apod['copyright'] as String?)?.replaceAll('\n', ' ').trim() ?? '';
     final media = MediaQuery.of(context);
     final viewport = media.size;
-    final dpr = media.devicePixelRatio;
-    final oneScale = _oneToOneScale(viewport, dpr);
-    final currentScale = _transform.value.getMaxScaleOnAxis();
-    final isOneToOne = (currentScale - oneScale).abs() < 0.15 && oneScale > 1.05;
+    final narrow = viewport.width < 520;
+    final platePadding = EdgeInsets.fromLTRB(
+      24,
+      media.padding.top + 64,
+      24,
+      media.padding.bottom + (narrow && credit.isNotEmpty ? 112 : 64),
+    );
+    final oneScale = _oneToOneScale(
+        platePadding.deflateSize(viewport), media.devicePixelRatio);
 
     final overridePhoto = ApodImage.overrideProviderFor(_activeUrl);
     final photo = Stack(
@@ -1113,7 +1357,8 @@ class _ObservationViewerState extends State<ObservationViewer>
                     child: CircularProgressIndicator(color: Color(0xFF82A0FF)),
                   ),
             errorBuilder: (_, __, ___) => Center(
-              child: Text(i10n.imageLoadError, style: const TextStyle(color: Color(0xFFF3F5FA))),
+              child: Text(i10n.imageLoadError,
+                  style: const TextStyle(color: Color(0xFFF3F5FA))),
             ),
           )
         else
@@ -1125,60 +1370,88 @@ class _ObservationViewerState extends State<ObservationViewer>
               child: CircularProgressIndicator(color: Color(0xFF82A0FF)),
             ),
             errorWidget: (context, _, __) => Center(
-              child: Text(i10n.imageLoadError, style: const TextStyle(color: Color(0xFFF3F5FA))),
+              child: Text(i10n.imageLoadError,
+                  style: const TextStyle(color: Color(0xFFF3F5FA))),
             ),
           ),
       ],
     );
 
     final palette = spectralAtmosphere.palette.value;
-    const chalk = Color(0xFFF3F5FA);
-    const cobalt = Color(0xFF82A0FF);
-    const obsidianBg = Color(0xFF090B10);
+    const chalk = Color(0xFFF4F1EA);
+    const obsidianBg = Color(0xFF040507);
 
-    Widget hudPill({
-      required String label,
-      required bool active,
-      required VoidCallback onTap,
-    }) {
-      return Semantics(
-        button: true,
-        selected: active,
-        label: label,
-        excludeSemantics: true,
-        onTap: onTap,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minWidth: 44, minHeight: 38),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: active ? const Color(0xFF1A223A) : const Color(0xD9131722),
-              borderRadius: BorderRadius.circular(AppTheme.radiusControl),
-              border: Border.all(
-                color: active ? cobalt.withValues(alpha: 0.78) : const Color(0x3699B2FF),
-              ),
+    final zoomControls = ValueListenableBuilder<Matrix4>(
+      valueListenable: _transform,
+      builder: (context, matrix, child) {
+        final scale = matrix.getMaxScaleOnAxis();
+        final isFit = scale <= 1.01;
+        final isOneToOne = !isFit && (scale - oneScale).abs() < 0.01;
+        return Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            _HudPill(
+              label: 'FIT',
+              active: isFit,
+              onTap: () => _zoomToScaleCentered(1.0, viewport),
             ),
-            alignment: Alignment.center,
-            child: Text(
-              label,
-              style: TextStyle(
-                fontFamily: AppTheme.fontUI,
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                fontFeatures: AppTheme.tabular,
-                color: active ? cobalt : chalk,
-              ),
+            _HudPill(
+              label: '1:1',
+              active: isOneToOne,
+              onTap: () => _zoomToScaleCentered(oneScale, viewport),
             ),
-          ),
+            if (_hasHd) _HudPill(label: 'HD', active: _useHd, onTap: _toggleHd),
+          ],
+        );
+      },
+    );
+    final dayControls = [
+      if (widget.onPreviousDay != null)
+        GlassIconButton(
+          icon: Icons.chevron_left_rounded,
+          tooltip: i10n.previousDay,
+          onPressed: widget.onPreviousDay!,
+        ),
+      if (widget.onPreviousDay != null && widget.onNextDay != null)
+        const SizedBox(width: 8),
+      if (widget.onNextDay != null)
+        GlassIconButton(
+          icon: Icons.chevron_right_rounded,
+          tooltip: i10n.nextDay,
+          onPressed: widget.onNextDay!,
+        ),
+    ];
+    final creditPill = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xE6040507),
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+        border: Border.all(color: AppTokens.dark.hairlineHi),
+      ),
+      child: Text(
+        '${i10n.imageCredit}: $credit',
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: AppTheme.monoStyle(context, color: chalk, letterSpacing: 0.2),
+      ),
+    );
+
+    Widget hud(Widget child) {
+      return AnimatedOpacity(
+        opacity: _showHud ? 1.0 : 0.0,
+        duration: AppMotion.duration(context, AppMotion.control),
+        curve: AppMotion.orbitalCurve,
+        child: ExcludeFocus(
+          excluding: !_showHud,
+          child: IgnorePointer(ignoring: !_showHud, child: child),
         ),
       );
     }
 
     return Focus(
       autofocus: true,
-      onKeyEvent: (_, event) => _onKey(event, viewport, dpr),
+      onKeyEvent: (_, event) => _onKey(event, viewport, oneScale),
       child: Scaffold(
         backgroundColor: obsidianBg,
         body: Stack(
@@ -1190,7 +1463,7 @@ class _ObservationViewerState extends State<ObservationViewer>
                     center: const Alignment(0.0, -0.2),
                     radius: 1.15,
                     colors: [
-                      palette.primary.withValues(alpha: 0.14),
+                      palette.primary.withValues(alpha: 0.08),
                       obsidianBg,
                     ],
                   ),
@@ -1202,12 +1475,13 @@ class _ObservationViewerState extends State<ObservationViewer>
                 behavior: HitTestBehavior.translucent,
                 onVerticalDragUpdate: _zoomed
                     ? null
-                    : (details) => setState(
-                        () => _dragDown = (_dragDown + details.delta.dy).clamp(0, 600)),
+                    : (details) => setState(() => _dragDown =
+                        (_dragDown + details.delta.dy).clamp(0, 600)),
                 onVerticalDragEnd: _zoomed
                     ? null
                     : (details) {
-                        if (_dragDown > 120 || (details.primaryVelocity ?? 0) > 700) {
+                        if (_dragDown > 120 ||
+                            (details.primaryVelocity ?? 0) > 700) {
                           Navigator.of(context).pop();
                         } else {
                           setState(() => _dragDown = 0);
@@ -1215,7 +1489,9 @@ class _ObservationViewerState extends State<ObservationViewer>
                       },
                 child: AnimatedContainer(
                   duration: _dragDown == 0
-                      ? (reduceMotion(context) ? Duration.zero : AppMotion.control)
+                      ? (reduceMotion(context)
+                          ? Duration.zero
+                          : AppMotion.control)
                       : Duration.zero,
                   transform: Matrix4.translationValues(0, _dragDown, 0),
                   child: InteractiveViewer(
@@ -1223,25 +1499,20 @@ class _ObservationViewerState extends State<ObservationViewer>
                     minScale: 1.0,
                     maxScale: 8.0,
                     panEnabled: _zoomed,
+                    onInteractionStart: (_) => _zoom.stop(),
                     onInteractionEnd: (_) {
-                      final zoomed = _transform.value.getMaxScaleOnAxis() > 1.01;
-                      if (zoomed != _zoomed || isOneToOne) {
-                        setState(() => _zoomed = zoomed);
-                      }
+                      setState(() => _zoomed =
+                          _transform.value.getMaxScaleOnAxis() > 1.01);
                     },
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: () => setState(() => _showHud = !_showHud),
-                      onDoubleTapDown: (details) => _lastTap = details.localPosition,
+                      onDoubleTapDown: (details) =>
+                          _lastTap = details.localPosition,
                       onDoubleTap: _toggleDoubleTapZoom,
                       child: SizedBox.expand(
                         child: Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            24,
-                            media.padding.top + 64,
-                            24,
-                            media.padding.bottom + 64,
-                          ),
+                          padding: platePadding,
                           child: photo,
                         ),
                       ),
@@ -1250,162 +1521,189 @@ class _ObservationViewerState extends State<ObservationViewer>
                 ),
               ),
             ),
-            // Top Observation HUD
             Positioned(
               top: 0,
               left: 0,
               right: 0,
               child: SafeArea(
                 bottom: false,
-                child: AnimatedOpacity(
-                  opacity: _showHud ? 1.0 : 0.0,
-                  duration: reduceMotion(context) ? Duration.zero : AppMotion.control,
-                  curve: AppMotion.orbitalCurve,
-                  child: IgnorePointer(
-                    ignoring: !_showHud,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 520),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xD9090B10),
-                                    borderRadius: BorderRadius.circular(AppTheme.radiusControl),
-                                    border: Border.all(color: const Color(0x2899B2FF)),
-                                  ),
-                                  child: Text(
-                                    '${date.isNotEmpty ? '$date · ' : ''}$title',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontFamily: AppTheme.fontUI,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w500,
-                                      fontFeatures: AppTheme.tabular,
-                                      color: chalk,
-                                    ),
+                child: hud(
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 520),
+                              child: Container(
+                                width: narrow ? double.infinity : null,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xE6040507),
+                                  borderRadius: BorderRadius.circular(
+                                      AppTheme.radiusControl),
+                                  border: Border.all(
+                                      color: AppTokens.dark.hairlineHi),
+                                ),
+                                child: Text(
+                                  '${date.isNotEmpty ? '$date · ' : ''}$title',
+                                  maxLines: narrow ? 2 : 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTheme.monoStyle(
+                                    context,
+                                    size: 12,
+                                    color: chalk,
+                                    letterSpacing: 0.2,
                                   ),
                                 ),
                               ),
                             ),
                           ),
+                        ),
+                        if (!narrow) ...[
                           const SizedBox(width: 10),
-                          hudPill(
-                            label: isEs ? 'AJUSTAR' : 'FIT',
-                            active: !_zoomed,
-                            onTap: () => _zoomToScaleCentered(1.0, viewport),
-                          ),
-                          const SizedBox(width: 6),
-                          hudPill(
-                            label: '1:1',
-                            active: _zoomed && isOneToOne,
-                            onTap: () => _zoomToScaleCentered(oneScale, viewport),
-                          ),
-                          if (_hasHd) ...[
-                            const SizedBox(width: 6),
-                            hudPill(
-                              label: 'HD',
-                              active: _useHd,
-                              onTap: _toggleHd,
-                            ),
-                          ],
-                          const SizedBox(width: 8),
-                          GlassIconButton(
-                            icon: Icons.close_rounded,
-                            tooltip: i10n.close,
-                            onPressed: () => Navigator.of(context).pop(),
-                          ),
+                          zoomControls,
                         ],
-                      ),
+                        const SizedBox(width: 8),
+                        GlassIconButton(
+                          icon: Icons.close_rounded,
+                          tooltip: i10n.close,
+                          onPressed: () => Navigator.of(context).pop(),
+                        ),
+                      ],
                     ),
                   ),
                 ),
               ),
             ),
-            // Bottom Attribution & Previous/Next HUD
             Positioned(
               left: 0,
               right: 0,
               bottom: 0,
               child: SafeArea(
                 top: false,
-                child: AnimatedOpacity(
-                  opacity: _showHud ? 1.0 : 0.0,
-                  duration: reduceMotion(context) ? Duration.zero : AppMotion.control,
-                  curve: AppMotion.orbitalCurve,
-                  child: IgnorePointer(
-                    ignoring: !_showHud,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: credit.isEmpty
-                                ? const SizedBox.shrink()
-                                : Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: ConstrainedBox(
-                                      constraints: const BoxConstraints(maxWidth: 680),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                          vertical: 6,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xD9090B10),
-                                          borderRadius: BorderRadius.circular(
-                                            AppTheme.radiusControl,
-                                          ),
-                                          border: Border.all(
-                                            color: const Color(0x2899B2FF),
-                                          ),
-                                        ),
-                                        child: Text(
-                                          '${i10n.imageCredit}: $credit',
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontFamily: AppTheme.fontUI,
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w500,
-                                            color: chalk,
-                                          ),
+                child: hud(
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                    child: narrow
+                        ? Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (credit.isNotEmpty) ...[
+                                creditPill,
+                                const SizedBox(height: 8),
+                              ],
+                              Row(
+                                children: [
+                                  Expanded(child: zoomControls),
+                                  if (dayControls.isNotEmpty)
+                                    const SizedBox(width: 8),
+                                  ...dayControls,
+                                ],
+                              ),
+                            ],
+                          )
+                        : Row(
+                            children: [
+                              Expanded(
+                                child: credit.isEmpty
+                                    ? const SizedBox.shrink()
+                                    : Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                              maxWidth: 680),
+                                          child: creditPill,
                                         ),
                                       ),
-                                    ),
-                                  ),
+                              ),
+                              if (dayControls.isNotEmpty)
+                                const SizedBox(width: 12),
+                              ...dayControls,
+                            ],
                           ),
-                          if (widget.onPreviousDay != null || widget.onNextDay != null) ...[
-                            const SizedBox(width: 12),
-                            if (widget.onPreviousDay != null)
-                              GlassIconButton(
-                                icon: Icons.chevron_left_rounded,
-                                tooltip: i10n.previousDay,
-                                onPressed: widget.onPreviousDay!,
-                              ),
-                            if (widget.onPreviousDay != null && widget.onNextDay != null)
-                              const SizedBox(width: 8),
-                            if (widget.onNextDay != null)
-                              GlassIconButton(
-                                icon: Icons.chevron_right_rounded,
-                                tooltip: i10n.nextDay,
-                                onPressed: widget.onNextDay!,
-                              ),
-                          ],
-                        ],
-                      ),
-                    ),
                   ),
                 ),
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HudPill extends StatefulWidget {
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  const _HudPill(
+      {required this.label, required this.active, required this.onTap});
+
+  @override
+  State<_HudPill> createState() => _HudPillState();
+}
+
+class _HudPillState extends State<_HudPill> {
+  bool _hovered = false;
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    const radius = BorderRadius.all(Radius.circular(AppTheme.radiusControl));
+    const tokens = AppTokens.dark;
+    final active = widget.active;
+    final restingBackground =
+        active ? tokens.surfaceRaised : const Color(0xE6040507);
+    final background = _hovered ? tokens.surfaceRaised : restingBackground;
+    final border = _focused
+        ? tokens.focus
+        : active || _hovered
+            ? tokens.textMuted
+            : tokens.hairlineHi;
+
+    return Semantics(
+      button: true,
+      selected: active,
+      focusable: true,
+      focused: _focused,
+      label: widget.label,
+      excludeSemantics: true,
+      onTap: widget.onTap,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: widget.onTap,
+          onHover: (hovered) => setState(() => _hovered = hovered),
+          onFocusChange: (focused) => setState(() => _focused = focused),
+          child: AnimatedContainer(
+            duration: AppMotion.duration(context, AppMotion.control),
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(color: background, borderRadius: radius),
+            foregroundDecoration: BoxDecoration(
+              borderRadius: radius,
+              border: Border.all(color: border, width: _focused ? 2 : 1),
+            ),
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Text(
+                widget.label,
+                style: AppTheme.monoStyle(
+                  context,
+                  color: active ? tokens.text : tokens.textMuted,
+                  letterSpacing: 0.2,
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -1449,7 +1747,8 @@ class _ApodVideoState extends State<_ApodVideo> {
     if (ytId != null) {
       _ytController = YoutubePlayerController.fromVideoId(
         videoId: ytId,
-        params: const YoutubePlayerParams(showFullscreenButton: true, showControls: true),
+        params: const YoutubePlayerParams(
+            showFullscreenButton: true, showControls: true),
       );
     }
   }
@@ -1491,7 +1790,8 @@ class _ApodVideoState extends State<_ApodVideo> {
             onPressed: () async {
               final uri = Uri.tryParse(_url);
               if (uri != null) {
-                await ul.launchUrl(uri, mode: ul.LaunchMode.externalApplication);
+                await ul.launchUrl(uri,
+                    mode: ul.LaunchMode.externalApplication);
               }
             },
             icon: const Icon(Icons.play_arrow_rounded),

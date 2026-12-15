@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:flutter/material.dart';
 import 'package:nasa_apod/data/apod_cache.dart';
 import 'package:nasa_apod/l10n/app_localizations.dart';
@@ -11,8 +13,8 @@ import 'package:nasa_apod/ui/widgets/app_icons.dart';
 import 'package:nasa_apod/ui/widgets/common.dart';
 import 'package:nasa_apod/ui/widgets/organisms/layout.dart';
 
-/// Shared login and register screen: two-column editorial split on wide
-/// screens, quiet borderless stack on mobile.
+/// Shared login and register screen: true full-bleed 50/50 architectural split
+/// on desktop (`>= 905px`), quiet borderless studio stack on mobile.
 class AuthForm extends StatefulWidget {
   final String title;
   final String submitLabel;
@@ -82,173 +84,171 @@ class _AuthFormState extends State<AuthForm> {
     return null;
   }
 
-  Widget _buildAtmosphericStage(BuildContext context) {
+  Widget _buildCosmicPoster(BuildContext context) {
     final i10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final tokens = context.tokens;
     final latest = _latestAtmosphericApod();
     final ambientUrl = latest != null ? (latest['url'] as String) : ambientPicture.value;
     final hasPlate = ambientUrl != null && ambientUrl.isNotEmpty;
     final palette = spectralAtmosphere.palette.value;
     final isEs = Localizations.localeOf(context).languageCode == 'es';
-    const chalk = Color(0xFFF3F5FA);
-    const mutedOnVoid = Color(0xFFC2CAE0);
-    const cobalt = Color(0xFF82A0FF);
-    const obsidianBg = Color(0xFF090B10);
+    const bone = Color(0xFFF4F1EA);
+    const mutedBone = Color(0xFFB5B2AA);
+    const subtleBone = Color(0xFF8C8A84);
+    const cobalt = Color(0xFF8AA8FF);
+    const darkroom = Color(0xFF050608);
 
-    return Container(
-      constraints: const BoxConstraints(minHeight: 460),
-      decoration: BoxDecoration(
-        color: obsidianBg,
-        borderRadius: BorderRadius.circular(AppTheme.radiusHero),
-        border: Border.all(color: tokens.border),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppTheme.radiusHero),
-        child: Stack(
-          fit: StackFit.passthrough,
-          children: [
-            if (hasPlate)
-              Positioned.fill(
-                child: Opacity(
-                  opacity: 0.64,
-                  child: ApodImage(
-                    url: ambientUrl,
-                    fit: BoxFit.cover,
-                    background: obsidianBg,
-                  ),
-                ),
-              )
-            else
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: RadialGradient(
-                      center: const Alignment(0.35, -0.35),
-                      radius: 1.1,
-                      colors: [
-                        palette.primary.withValues(alpha: 0.24),
-                        obsidianBg,
-                      ],
-                    ),
-                  ),
-                  child: const Center(
-                    child: Opacity(
-                      opacity: 0.16,
-                      child: SolarTrajectoryIndicator(
-                        size: 164,
-                        solarGradient: true,
-                        dotColor: cobalt,
-                      ),
-                    ),
-                  ),
+    return ColoredBox(
+      color: darkroom,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (hasPlate)
+            Opacity(
+              opacity: 0.70,
+              child: ApodImage(
+                url: ambientUrl,
+                fit: BoxFit.cover,
+                background: darkroom,
+              ),
+            )
+          else
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: const Alignment(0.32, -0.30),
+                  radius: 1.15,
+                  colors: [
+                    palette.primary.withValues(alpha: 0.22),
+                    darkroom,
+                  ],
                 ),
               ),
-            const Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Color(0x33090B10),
-                      Color(0x99090B10),
-                      Color(0xEB090B10),
-                    ],
+              child: const Center(
+                child: Opacity(
+                  opacity: 0.16,
+                  child: SolarTrajectoryIndicator(
+                    size: 184,
+                    solarGradient: true,
+                    dotColor: cobalt,
                   ),
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.all(32),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      const SolarTrajectoryIndicator(
-                        size: 16,
-                        solarGradient: true,
-                        dotColor: cobalt,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          '${isEs ? 'Edición de archivo' : 'Archive Edition'} · 1995–${DateTime.now().year}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontFamily: AppTheme.fontUI,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            fontFeatures: AppTheme.tabular,
-                            color: cobalt,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const BrandLockup(
-                        variant: BrandVariant.solar,
-                        layout: BrandLockupLayout.stacked,
-                        markSize: 50,
-                        color: chalk,
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        i10n.brandTagline,
-                        style: const TextStyle(
-                          fontFamily: AppTheme.fontUI,
-                          fontSize: 21.5,
-                          fontWeight: FontWeight.w400,
-                          letterSpacing: -0.35,
-                          height: 1.22,
-                          color: chalk,
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      Container(
-                        width: 36,
-                        height: 1,
-                        color: cobalt.withValues(alpha: 0.65),
-                      ),
-                      const SizedBox(height: 14),
-                      Text(
-                        i10n.favoritesLocalHint,
-                        style: theme.textTheme.bodyMedium?.copyWith(color: mutedOnVoid),
-                      ),
-                      if (latest != null) ...[
-                        const SizedBox(height: 16),
-                        Text(
-                          '${isEs ? 'Placa' : 'Plate'} · ${latest['date']}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontFamily: AppTheme.fontUI,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w500,
-                            fontFeatures: AppTheme.tabular,
-                            color: Color(0xFF9AA4C0),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: [0.0, 0.48, 1.0],
+                colors: [
+                  Color(0x47050608),
+                  Color(0x88050608),
+                  Color(0xF0050608),
                 ],
               ),
             ),
-          ],
-        ),
+          ),
+          // Corner registration crosshairs
+          const IgnorePointer(
+            child: CustomPaint(
+              painter: _CornerCrosshairsPainter(color: Color(0x4DF4F1EA)),
+            ),
+          ),
+          LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              padding: const EdgeInsets.all(44),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: max(0.0, constraints.maxHeight - 88),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        const SolarTrajectoryIndicator(
+                          size: 16,
+                          solarGradient: true,
+                          dotColor: cobalt,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            '${isEs ? 'EDICIÓN DE ARCHIVO' : 'ARCHIVE EDITION'} · 1995–${DateTime.now().year}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTheme.monoStyle(
+                              context,
+                              size: 11,
+                              color: cobalt,
+                              weight: FontWeight.w600,
+                              letterSpacing: 1.25,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 36),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const BrandLockup(
+                          variant: BrandVariant.solar,
+                          layout: BrandLockupLayout.stacked,
+                          markSize: 48,
+                          color: bone,
+                        ),
+                        const SizedBox(height: 22),
+                        Text(
+                          i10n.brandTagline,
+                          style: AppTheme.editorialDisplay(
+                            context,
+                            size: 42,
+                            height: 1.02,
+                            color: bone,
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        Container(
+                          width: 40,
+                          height: 1,
+                          color: cobalt.withValues(alpha: 0.72),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          i10n.favoritesLocalHint,
+                          style: theme.textTheme.bodyMedium?.copyWith(color: mutedBone),
+                        ),
+                        const SizedBox(height: 22),
+                        Text(
+                          latest != null
+                              ? '${isEs ? 'PLACA' : 'PLATE'} · ${latest['date']}'
+                              : '${isEs ? 'EFEMÉRIDES' : 'EPHEMERIS'} · NASA APOD',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.monoStyle(
+                            context,
+                            size: 11,
+                            color: subtleBone,
+                            letterSpacing: 1.2,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildFormFields(BuildContext context) {
+  Widget _buildFormFields(BuildContext context, {required bool wide}) {
     final i10n = AppLocalizations.of(context)!;
     final tokens = context.tokens;
 
@@ -260,21 +260,22 @@ class _AuthFormState extends State<AuthForm> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              i10n.archiveSubtitle,
-              style: TextStyle(
-                fontFamily: AppTheme.fontUI,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w500,
+              i10n.archiveSubtitle.toUpperCase(),
+              style: AppTheme.monoStyle(
+                context,
+                size: 11,
                 color: tokens.accentLabel,
+                weight: FontWeight.w600,
+                letterSpacing: 1.2,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Text(
               widget.title,
               style: AppTheme.editorialDisplay(
                 context,
-                size: 42,
-                height: 1.06,
+                size: wide ? 48 : 38,
+                height: 1.02,
                 color: tokens.text,
               ),
             ),
@@ -328,6 +329,12 @@ class _AuthFormState extends State<AuthForm> {
               width: double.infinity,
               child: FilledButton(
                 onPressed: _loading ? null : _submit,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(double.infinity, 48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+                  ),
+                ),
                 child: _loading
                     ? SizedBox(
                         width: 18,
@@ -361,110 +368,100 @@ class _AuthFormState extends State<AuthForm> {
   Widget build(BuildContext context) {
     final i10n = AppLocalizations.of(context)!;
     final tokens = context.tokens;
-    final wide = MediaQuery.of(context).size.width >= 900;
-    final padding = MediaQuery.of(context).padding;
+    final wide = MediaQuery.of(context).size.width >= 905;
 
     return Scaffold(
       body: Stack(
         children: [
           const Positioned.fill(child: AppBackground()),
-          Positioned.fill(
-            child: SafeArea(
-              child: Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(vertical: 40),
-                  child: wide
-                      ? PageBody(
-                          maxWidth: 980,
-                          child: IntrinsicHeight(
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Expanded(
-                                  flex: 5,
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(right: 40),
-                                    child: _buildAtmosphericStage(context),
-                                  ),
-                                ),
-                                Expanded(
-                                  flex: 6,
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(left: 16),
-                                    child: Center(child: _buildFormFields(context)),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        )
-                      : PageBody(
-                          maxWidth: 420,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              const Align(
-                                alignment: Alignment.centerLeft,
-                                child: AppodLogo(size: 24),
-                              ),
-                              const SizedBox(height: 24),
-                              _buildFormFields(context),
-                            ],
-                          ),
-                        ),
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            top: padding.top + 14,
-            left: wide ? 24 : 12,
-            child: Semantics(
-              button: true,
-              label: MaterialLocalizations.of(context).backButtonTooltip,
-              excludeSemantics: true,
-              onTap: () {
-                final nav = Navigator.of(context);
-                if (nav.canPop()) {
-                  nav.pop();
-                } else {
-                  nav.pushReplacementNamed(AppRoutes.home);
-                }
-              },
-              child: InkWell(
-                borderRadius: BorderRadius.circular(AppTheme.radiusControl),
-                hoverColor: tokens.surfaceRaised,
-                onTap: () {
-                  final nav = Navigator.of(context);
-                  if (nav.canPop()) {
-                    nav.pop();
-                  } else {
-                    nav.pushReplacementNamed(AppRoutes.home);
-                  }
-                },
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 44),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AppIconGlyph(AppGlyph.arrowLeft, size: 15, color: tokens.textMuted),
-                        const SizedBox(width: 8),
-                        Text(
-                          i10n.today,
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontUI,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: tokens.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
+          SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: wide ? 24 : 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    border: Border(bottom: BorderSide(color: tokens.border)),
+                  ),
+                  child: Row(
+                    children: [
+                      _BackToTodayButton(
+                        label: i10n.today,
+                        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                        onTap: () {
+                          final nav = Navigator.of(context);
+                          if (nav.canPop()) {
+                            nav.pop();
+                          } else {
+                            nav.pushReplacementNamed(AppRoutes.home);
+                          }
+                        },
+                      ),
+                    ],
                   ),
                 ),
-              ),
+                Expanded(
+                  child: wide
+                      ? Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(child: _buildCosmicPoster(context)),
+                            Container(width: 1, color: tokens.border),
+                            Expanded(
+                              child: LayoutBuilder(
+                                builder: (context, constraints) => SingleChildScrollView(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 48,
+                                    vertical: 32,
+                                  ),
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      minHeight: max(0.0, constraints.maxHeight - 64),
+                                    ),
+                                    child: Center(
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(maxWidth: 420),
+                                        child: _buildFormFields(context, wide: true),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      : LayoutBuilder(
+                          builder: (context, constraints) => SingleChildScrollView(
+                            padding: const EdgeInsets.fromLTRB(0, 20, 0, 32),
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                minHeight: max(0.0, constraints.maxHeight - 52),
+                              ),
+                              child: Center(
+                                child: PageBody(
+                                  maxWidth: 420,
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: AppodLogo(),
+                                      ),
+                                      const SizedBox(height: 24),
+                                      _buildFormFields(context, wide: false),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                ),
+              ],
             ),
           ),
         ],
@@ -473,61 +470,203 @@ class _AuthFormState extends State<AuthForm> {
   }
 }
 
-class _SwitchPrompt extends StatelessWidget {
+class _CornerCrosshairsPainter extends CustomPainter {
+  final Color color;
+  const _CornerCrosshairsPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.0
+      ..style = PaintingStyle.stroke;
+
+    const inset = 22.0;
+    const arm = 10.0;
+    final corners = [
+      const Offset(inset, inset),
+      Offset(size.width - inset, inset),
+      Offset(inset, size.height - inset),
+      Offset(size.width - inset, size.height - inset),
+    ];
+
+    for (final c in corners) {
+      canvas.drawLine(Offset(c.dx - arm / 2, c.dy), Offset(c.dx + arm / 2, c.dy), paint);
+      canvas.drawLine(Offset(c.dx, c.dy - arm / 2), Offset(c.dx, c.dy + arm / 2), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CornerCrosshairsPainter old) => old.color != color;
+}
+
+class _BackToTodayButton extends StatefulWidget {
   final String label;
-  const _SwitchPrompt({required this.label});
+  final String tooltip;
+  final VoidCallback onTap;
+
+  const _BackToTodayButton({
+    required this.label,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  @override
+  State<_BackToTodayButton> createState() => _BackToTodayButtonState();
+}
+
+class _BackToTodayButtonState extends State<_BackToTodayButton> {
+  bool _hovered = false;
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
+    final active = _hovered || _focused;
+    final fg = active ? tokens.text : tokens.textMuted;
+
+    return Semantics(
+      button: true,
+      label: widget.tooltip,
+      excludeSemantics: true,
+      onTap: widget.onTap,
+      child: Material(
+        color: _hovered
+            ? tokens.surfaceRaised.withValues(alpha: 0.72)
+            : Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+          side: BorderSide(
+            color: _focused
+                ? tokens.focus
+                : _hovered
+                    ? tokens.border
+                    : Colors.transparent,
+            width: _focused ? 1.5 : 1,
+          ),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+          hoverColor: Colors.transparent,
+          onHover: (v) {
+            if (_hovered != v) setState(() => _hovered = v);
+          },
+          onFocusChange: (v) {
+            if (_focused != v) setState(() => _focused = v);
+          },
+          onTap: widget.onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppIconGlyph(AppGlyph.arrowLeft, size: 15, color: fg),
+                  const SizedBox(width: 8),
+                  Text(
+                    widget.label,
+                    style: TextStyle(
+                      fontFamily: AppTheme.fontUI,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: fg,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SwitchPrompt extends StatefulWidget {
+  final String label;
+  const _SwitchPrompt({required this.label});
+
+  @override
+  State<_SwitchPrompt> createState() => _SwitchPromptState();
+}
+
+class _SwitchPromptState extends State<_SwitchPrompt> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    final label = widget.label;
+    final actionColor = _hovered ? tokens.accentLabel : tokens.text;
     final q = label.indexOf('?');
+
+    Widget content;
     if (q < 0) {
-      return Container(
+      content = Container(
         padding: const EdgeInsets.only(bottom: 1),
         decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: tokens.textMuted, width: 1)),
+          border: Border(
+            bottom: BorderSide(
+              color: _hovered ? tokens.accentLabel : tokens.textMuted,
+              width: 1,
+            ),
+          ),
         ),
         child: Text(
           label,
           style: TextStyle(
             fontFamily: AppTheme.fontUI,
             fontWeight: FontWeight.w500,
-            color: tokens.text,
+            color: actionColor,
           ),
         ),
       );
-    }
-    final prompt = label.substring(0, q + 1);
-    final action = label.substring(q + 1).trim();
-    return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 6,
-      children: [
-        Text(
-          prompt,
-          style: TextStyle(
-            fontFamily: AppTheme.fontUI,
-            fontSize: 13.5,
-            color: tokens.textMuted,
-            fontWeight: FontWeight.w400,
-          ),
-        ),
-        Container(
-          padding: const EdgeInsets.only(bottom: 1),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: tokens.text, width: 1.1)),
-          ),
-          child: Text(
-            action,
+    } else {
+      final prompt = label.substring(0, q + 1);
+      final action = label.substring(q + 1).trim();
+      content = Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 6,
+        children: [
+          Text(
+            prompt,
             style: TextStyle(
               fontFamily: AppTheme.fontUI,
               fontSize: 13.5,
-              color: tokens.text,
-              fontWeight: FontWeight.w600,
+              color: _hovered ? tokens.text : tokens.textMuted,
+              fontWeight: FontWeight.w400,
             ),
           ),
-        ),
-      ],
+          Container(
+            padding: const EdgeInsets.only(bottom: 1),
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: actionColor, width: 1.1),
+              ),
+            ),
+            child: Text(
+              action,
+              style: TextStyle(
+                fontFamily: AppTheme.fontUI,
+                fontSize: 13.5,
+                color: actionColor,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return MouseRegion(
+      onEnter: (_) {
+        if (!_hovered) setState(() => _hovered = true);
+      },
+      onExit: (_) {
+        if (_hovered) setState(() => _hovered = false);
+      },
+      child: content,
     );
   }
 }
