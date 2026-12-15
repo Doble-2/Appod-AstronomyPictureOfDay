@@ -301,7 +301,7 @@ class _SolarTrajectoryIndicatorState extends State<SolarTrajectoryIndicator>
     if (widget.mode == SolarTrajectoryMode.loading && !reduce) {
       _controller ??= AnimationController(
         vsync: this,
-        duration: const Duration(milliseconds: 2400),
+        duration: const Duration(milliseconds: 2800),
       )..repeat();
     } else {
       _controller?.stop();
@@ -322,9 +322,10 @@ class _SolarTrajectoryIndicatorState extends State<SolarTrajectoryIndicator>
     final dark = scheme.brightness == Brightness.dark;
     final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     final trackColor = widget.trackColor ??
-        (dark ? const Color(0xFFF3F5FA) : const Color(0xFF10131C)).withValues(alpha: 0.85);
-    final dotColor = widget.dotColor ?? (dark ? const Color(0xFF82A0FF) : const Color(0xFF2346D9));
+        (dark ? const Color(0xFFF4F1EA) : const Color(0xFF111113)).withValues(alpha: 0.85);
+    final dotColor = widget.dotColor ?? (dark ? const Color(0xFF8AA8FF) : const Color(0xFF1B3EC7));
     final resolvedReveal = reduce ? 1.0 : widget.reveal.clamp(0.0, 1.0);
+    final isLooping = widget.mode == SolarTrajectoryMode.loading && _controller != null && !reduce;
 
     Widget paintWith(double? progress) {
       return CustomPaint(
@@ -336,11 +337,12 @@ class _SolarTrajectoryIndicatorState extends State<SolarTrajectoryIndicator>
           solarGradient: widget.solarGradient,
           micro: widget.size <= 24,
           reveal: resolvedReveal,
+          looping: isLooping,
         ),
       );
     }
 
-    if (widget.mode == SolarTrajectoryMode.loading && _controller != null && !reduce) {
+    if (isLooping) {
       return AnimatedBuilder(
         animation: _controller!,
         builder: (context, _) => paintWith(_controller!.value),
@@ -360,6 +362,7 @@ class _SolarTrajectoryPainter extends CustomPainter {
   final bool solarGradient;
   final bool micro;
   final double reveal;
+  final bool looping;
 
   const _SolarTrajectoryPainter({
     required this.progress,
@@ -368,6 +371,7 @@ class _SolarTrajectoryPainter extends CustomPainter {
     required this.solarGradient,
     required this.micro,
     required this.reveal,
+    this.looping = false,
   });
 
   @override
@@ -382,7 +386,7 @@ class _SolarTrajectoryPainter extends CustomPainter {
       ribbonPaint.shader = const LinearGradient(
         begin: Alignment(-0.76, 0.84),
         end: Alignment(0.76, -0.84),
-        colors: [Color(0xFFC8D4EA), Color(0xFFF3F5FA), Color(0xFF82A0FF)],
+        colors: [Color(0xFFB8C4DC), Color(0xFFF4F1EA), Color(0xFF8AA8FF)],
         stops: [0.0, 0.54, 1.0],
       ).createShader(Offset.zero & size);
     } else {
@@ -392,6 +396,66 @@ class _SolarTrajectoryPainter extends CustomPainter {
     final dotCenter = progress == null
         ? SolarTrajectory.fixedMarkerPoint(size)
         : SolarTrajectory.pointAtProgress(progress!, size);
+
+    if (looping && progress != null) {
+      final center = SolarTrajectory.buildPath(size);
+      final strokeW = (micro ? 4.4 : 3.2) * scale;
+      // Ghost orbital silhouette
+      canvas.drawPath(
+        center,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = (micro ? 3.2 : 2.2) * scale
+          ..color = trackColor.withValues(alpha: 0.18),
+      );
+
+      // Luminous trailing comet segment wrapping seamlessly around the figure-8
+      final metrics = center.computeMetrics().toList();
+      if (metrics.isNotEmpty) {
+        final metric = metrics.first;
+        final totalLen = metric.length;
+        final head = (progress! % 1.0) * totalLen;
+        final trailLen = totalLen * 0.28;
+        final tail = head - trailLen;
+        final trailPath = Path();
+        if (tail >= 0) {
+          trailPath.addPath(metric.extractPath(tail, head), Offset.zero);
+        } else {
+          trailPath.addPath(metric.extractPath(totalLen + tail, totalLen), Offset.zero);
+          trailPath.addPath(metric.extractPath(0, head), Offset.zero);
+        }
+        canvas.drawPath(
+          trailPath,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = strokeW * 1.9
+            ..strokeCap = StrokeCap.round
+            ..color = dotColor.withValues(alpha: 0.28),
+        );
+        canvas.drawPath(
+          trailPath,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = strokeW
+            ..strokeCap = StrokeCap.round
+            ..shader = ribbonPaint.shader
+            ..color = trackColor,
+        );
+      }
+
+      canvas.drawCircle(
+        dotCenter,
+        dotR * 2.0,
+        Paint()..color = dotColor.withValues(alpha: 0.22),
+      );
+      canvas.drawCircle(dotCenter, dotR * 0.9, Paint()..color = dotColor);
+      canvas.drawCircle(
+        dotCenter,
+        dotR * 0.36,
+        Paint()..color = const Color(0xFFF4F1EA),
+      );
+      return;
+    }
 
     if (reveal < 0.999) {
       final center = SolarTrajectory.buildPath(size);
@@ -446,5 +510,6 @@ class _SolarTrajectoryPainter extends CustomPainter {
       old.dotColor != dotColor ||
       old.solarGradient != solarGradient ||
       old.micro != micro ||
-      old.reveal != reveal;
+      old.reveal != reveal ||
+      old.looping != looping;
 }
