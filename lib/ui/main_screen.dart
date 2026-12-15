@@ -13,16 +13,21 @@ class MainScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final safeIndex =
+        (initialIndex >= 0 && initialIndex < AppRoutes.tabs.length) ? initialIndex : 0;
     final authService = AuthService();
     return Layout(
-      currentIndex: initialIndex,
+      currentIndex: safeIndex,
       // Home builds its endless wall lazily, so it scrolls itself.
-      scrollable: initialIndex != 0,
+      scrollable: safeIndex != 0,
       // Each tab has its own route, so the web address always matches the screen.
+      // Re-tapping the active tab is handled by Layout to scroll back to top.
       onTap: (i) {
-        if (i != initialIndex) Navigator.of(context).pushReplacementNamed(AppRoutes.tabs[i]);
+        if (i != safeIndex && i >= 0 && i < AppRoutes.tabs.length) {
+          Navigator.of(context).pushReplacementNamed(AppRoutes.tabs[i]);
+        }
       },
-      child: switch (initialIndex) {
+      child: switch (safeIndex) {
         1 => FavoritesView(authService: authService),
         2 => SettingsView(authService: authService),
         3 => const GetAppWebPage(),

@@ -1,39 +1,56 @@
-import 'package:nasa_apod/l10n/app_localizations.dart';
-// ignore_for_file: avoid_web_libraries_in_flutter, deprecated_member_use
-import 'package:flutter/material.dart';
-import 'package:nasa_apod/ui/widgets/common.dart';
-import 'dart:html' as html;
-import 'package:nasa_apod/utils/image_proxy.dart';
+import 'dart:js_interop';
 
-/// Descarga en web: fetch de la imagen vía proxy CORS → blob → descarga
-/// real con nombre de archivo. El atributo `download` de un anchor no
-/// funciona con URLs cross-origin, por eso se usa un ObjectURL local.
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:nasa_apod/l10n/app_localizations.dart';
+import 'package:nasa_apod/ui/widgets/common.dart';
+import 'package:nasa_apod/utils/image_proxy.dart';
+import 'package:web/web.dart' as web;
+
+/// Descarga en web: fetch de la imagen → blob → descarga real con nombre de
+/// archivo. El atributo `download` de un anchor no funciona cross-origin, por
+/// eso se usa un ObjectURL local.
 Future<void> saveNetworkImage(BuildContext context, String imageUrl, String title) async {
   try {
     final url = apodImageUrl(imageUrl);
-    final response = await html.HttpRequest.request(
-      url,
-      responseType: 'blob',
-    );
-    if (response.status != 200) {
-      throw Exception('HTTP ${response.status}');
+    final response = await http.get(Uri.parse(url));
+    if (response.statusCode != 200) {
+      throw Exception('HTTP ${response.statusCode}');
     }
-    final blob = response.response as html.Blob?;
-    if (blob == null) throw Exception('Sin datos');
+    if (response.bodyBytes.isEmpty) throw Exception('Sin datos');
+
+    final mime = response.headers['content-type']?.split(';').first.trim();
+    final blob = web.Blob(
+      <web.BlobPart>[response.bodyBytes.toJS].toJS,
+      mime != null && mime.isNotEmpty
+          ? web.BlobPropertyBag(type: mime)
+          : web.BlobPropertyBag(),
+    );
 
     final sanitizedTitle = _sanitize(title);
-    final objectUrl = html.Url.createObjectUrlFromBlob(blob);
-    html.AnchorElement(href: objectUrl)
-      ..download = '$sanitizedTitle.jpg'
-      ..click();
-    html.Url.revokeObjectUrl(objectUrl);
+    final objectUrl = web.URL.createObjectURL(blob);
+    try {
+      web.HTMLAnchorElement()
+        ..href = objectUrl
+        ..download = '$sanitizedTitle.jpg'
+        ..click();
+    } finally {
+      web.URL.revokeObjectURL(objectUrl);
+    }
 
     if (context.mounted) {
-Toaster.of(context).show(AppLocalizations.of(context)!.downloadStarted, icon: Icons.download_rounded);
+      Toaster.of(context).show(
+        AppLocalizations.of(context)!.downloadStarted,
+        icon: Icons.download_done_rounded,
+      );
     }
   } catch (e) {
     if (context.mounted) {
-Toaster.of(context).show(AppLocalizations.of(context)!.downloadFailed, icon: Icons.error_outline_rounded, tone: ToastTone.error);
+      Toaster.of(context).show(
+        AppLocalizations.of(context)!.downloadFailed,
+        icon: Icons.error_outline_rounded,
+        tone: ToastTone.error,
+      );
     }
   }
 }

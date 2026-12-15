@@ -107,5 +107,11 @@
   "nextMonth": "Mes siguiente",
   "oneYearAgo": "Hace un año",
   "randomDay": "Sorpréndeme",
-  "seeThisDay": "Ver este día"
+  "seeThisDay": "Ver este día",
+  "brandTagline": "El universo, un día a la vez.",
+  "favoritesSubtitle": "Instantes del universo que decidiste conservar.",
+  "archiveSubtitle": "Imagen Astronómica del Día · Archivo desde 1995",
+  "videoPlayHint": "Vídeo · Reproducir",
+  "openObservation": "Ver observación",
+  "fullResolution": "Resolución completa"
 }

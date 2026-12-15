@@ -745,6 +745,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'See this day'**
   String get seeThisDay;
+
+  /// No description provided for @brandTagline.
+  ///
+  /// In en, this message translates to:
+  /// **'The universe, one day at a time.'**
+  String get brandTagline;
+
+  /// No description provided for @favoritesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Moments of the universe you chose to keep.'**
+  String get favoritesSubtitle;
+
+  /// No description provided for @archiveSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Astronomy Picture of the Day · Archive since 1995'**
+  String get archiveSubtitle;
+
+  /// No description provided for @videoPlayHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Video · Play'**
+  String get videoPlayHint;
+
+  /// No description provided for @openObservation.
+  ///
+  /// In en, this message translates to:
+  /// **'Open observation'**
+  String get openObservation;
+
+  /// No description provided for @fullResolution.
+  ///
+  /// In en, this message translates to:
+  /// **'Full resolution'**
+  String get fullResolution;
 }
 
 class _AppLocalizationsDelegate

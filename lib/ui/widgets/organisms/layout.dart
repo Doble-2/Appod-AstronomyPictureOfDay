@@ -1,99 +1,231 @@
-import 'dart:math';
+import 'dart:async' show unawaited;
+import 'dart:collection' show Queue;
+import 'dart:math' show max, min;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:nasa_apod/l10n/app_localizations.dart';
+import 'package:nasa_apod/ui/brand/brand_mark.dart';
 import 'package:nasa_apod/ui/responsive/responsive.dart';
+import 'package:nasa_apod/ui/theme/app_motion.dart';
 import 'package:nasa_apod/ui/theme/app_theme.dart';
+import 'package:nasa_apod/ui/theme/app_tokens.dart';
+import 'package:nasa_apod/ui/widgets/app_icons.dart';
 import 'package:nasa_apod/ui/widgets/common.dart';
 
-/// App frame: a glass header on large screens, a floating dock on phones.
-class Layout extends StatelessWidget {
+/// App shell: Editorial masthead on desktop, flush architectural bottom bar on mobile.
+class Layout extends StatefulWidget {
   final Widget child;
   final int currentIndex;
   final ValueChanged<int> onTap;
-  /// False when the page scrolls itself, to build long lists lazily.
+
+  /// False when the page builds its own scrollable list lazily.
   final bool scrollable;
 
-  const Layout({super.key, required this.child, required this.currentIndex, required this.onTap, this.scrollable = true});
+  /// Optional override when the user taps the already-active navigation item.
+  /// When omitted, [Layout] smoothly scrolls the active page back to top.
+  final VoidCallback? onRetapCurrentTab;
 
-  static const _headerHeight = 68.0;
+  const Layout({
+    super.key,
+    required this.child,
+    required this.currentIndex,
+    required this.onTap,
+    this.scrollable = true,
+    this.onRetapCurrentTab,
+  });
+
+  static const _headerHeight = 60.0;
 
   /// Space a page must leave clear at the top and bottom.
-  static double topInset(BuildContext context) => MediaQuery.of(context).padding.top + (context.isDesktop ? _headerHeight + 28 : 14);
-  static double bottomInset(BuildContext context) => MediaQuery.of(context).padding.bottom + (context.isDesktop ? 56 : 112);
+  static double topInset(BuildContext context) =>
+      MediaQuery.of(context).padding.top + (context.isDesktop ? _headerHeight + 16 : 12);
+  static double bottomInset(BuildContext context) =>
+      MediaQuery.of(context).padding.bottom + (context.isDesktop ? 56 : 80);
+
+  @override
+  State<Layout> createState() => _LayoutState();
+}
+
+class _LayoutState extends State<Layout> {
+  ScrollController? _scrollController;
+  final GlobalKey _bodyKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.scrollable) {
+      _scrollController = ScrollController();
+    }
+  }
+
+  @override
+  void didUpdateWidget(Layout oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.scrollable && _scrollController == null) {
+      _scrollController = ScrollController();
+    } else if (!widget.scrollable && _scrollController != null) {
+      _scrollController!.dispose();
+      _scrollController = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController?.dispose();
+    super.dispose();
+  }
+
+  void _scrollPositionToTop(BuildContext context, ScrollPosition position) {
+    if (!position.hasPixels || position.pixels <= 0) return;
+    if (reduceMotion(context)) {
+      position.jumpTo(0.0);
+    } else {
+      unawaited(
+        position.animateTo(
+          0.0,
+          duration: AppMotion.layout,
+          curve: AppMotion.orbitalCurve,
+        ),
+      );
+    }
+  }
+
+  ScrollableState? _findVerticalScrollable(BuildContext root) {
+    final queue = Queue<Element>();
+    root.visitChildElements(queue.add);
+    while (queue.isNotEmpty) {
+      final element = queue.removeFirst();
+      if (element is StatefulElement) {
+        final state = element.state;
+        if (state is ScrollableState &&
+            state.position.axis == Axis.vertical &&
+            state.position.hasPixels) {
+          return state;
+        }
+      }
+      element.visitChildElements(queue.add);
+    }
+    return null;
+  }
+
+  void _scrollToTop(BuildContext context) {
+    if (widget.scrollable &&
+        _scrollController != null &&
+        _scrollController!.hasClients) {
+      for (final position in _scrollController!.positions) {
+        if (position.axis == Axis.vertical) {
+          _scrollPositionToTop(context, position);
+        }
+      }
+      return;
+    }
+
+    final primary = PrimaryScrollController.maybeOf(context);
+    if (primary != null && primary.hasClients) {
+      for (final position in primary.positions) {
+        if (position.axis == Axis.vertical) {
+          _scrollPositionToTop(context, position);
+        }
+      }
+      return;
+    }
+
+    final bodyContext = _bodyKey.currentContext;
+    if (bodyContext != null) {
+      final scrollable = _findVerticalScrollable(bodyContext);
+      if (scrollable != null) {
+        _scrollPositionToTop(context, scrollable.position);
+      }
+    }
+  }
+
+  void _handleNavTap(int i) {
+    if (i == widget.currentIndex) {
+      if (widget.onRetapCurrentTab != null) {
+        widget.onRetapCurrentTab!();
+      } else {
+        _scrollToTop(context);
+      }
+      return;
+    }
+    widget.onTap(i);
+  }
 
   @override
   Widget build(BuildContext context) {
     final i10n = AppLocalizations.of(context)!;
     final isDesktop = context.isDesktop;
-    final padding = MediaQuery.of(context).padding;
-    final scheme = Theme.of(context).colorScheme;
+    final tokens = context.tokens;
+
     final items = <_NavItem>[
-      _NavItem(i10n.today, Icons.nights_stay_outlined, Icons.nights_stay_rounded),
-      _NavItem(i10n.favorites, Icons.favorite_border_rounded, Icons.favorite_rounded),
-      _NavItem(i10n.settings, Icons.settings_outlined, Icons.settings_rounded),
+      _NavItem(i10n.today, AppGlyph.solarMeridian),
+      _NavItem(i10n.favorites, AppGlyph.bookmarkPlate),
+      _NavItem(i10n.settings, AppGlyph.orbitalRings),
     ];
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: scheme.brightness == Brightness.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      value: tokens.brightness == Brightness.dark
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
       child: Scaffold(
         body: Stack(
           children: [
             const Positioned.fill(child: AppBackground()),
             Positioned.fill(
-              child: scrollable
+              child: widget.scrollable
                   ? SingleChildScrollView(
-                      padding: EdgeInsets.only(top: topInset(context), bottom: bottomInset(context)),
+                      controller: _scrollController,
+                      padding: EdgeInsets.only(
+                        top: Layout.topInset(context),
+                        bottom: Layout.bottomInset(context),
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (!isDesktop) const PageBody(child: Padding(padding: EdgeInsets.only(bottom: 14), child: AppodLogo())),
-                          child,
+                          if (!isDesktop)
+                            const PageBody(
+                              child: Padding(
+                                padding: EdgeInsets.only(bottom: 12),
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: AppodLogo(),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          widget.child,
                         ],
                       ),
                     )
-                  : child,
+                  : KeyedSubtree(key: _bodyKey, child: widget.child),
             ),
             if (isDesktop)
               Positioned(
                 top: 0,
                 left: 0,
                 right: 0,
-                child: Glass(
-                  radius: 0,
-                  bordered: GlassEdge.bottom,
-                  child: Padding(
-                    padding: EdgeInsets.only(top: padding.top),
-                    child: SizedBox(
-                      height: _headerHeight,
-                      child: PageBody(
-                        child: SizedBox(
-                          height: _headerHeight,
-                          child: Row(
-                            children: [
-                              const AppodLogo(),
-                              const Spacer(),
-                              for (var i = 0; i < items.length; i++)
-                                Padding(
-                                  padding: const EdgeInsets.only(left: 4),
-                                  child: _Tab(item: items[i], selected: i == currentIndex, labeled: true, onTap: () => onTap(i)),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+                child: _EditorialMasthead(
+                  items: items,
+                  currentIndex: widget.currentIndex,
+                  onTap: _handleNavTap,
+                  todayLabel: i10n.today,
                 ),
               )
             else
               Positioned(
                 left: 0,
                 right: 0,
-                bottom: padding.bottom + 18,
-                child: Center(child: _Dock(items: items, currentIndex: currentIndex, onTap: onTap)),
+                bottom: 0,
+                child: _FlushMobileBar(
+                  items: items,
+                  currentIndex: widget.currentIndex,
+                  onTap: _handleNavTap,
+                ),
               ),
           ],
         ),
@@ -102,185 +234,116 @@ class Layout extends StatelessWidget {
   }
 }
 
-/// The logo next to the Nasa wordmark.
+/// Header lockup with independently sized symbol and wordmark.
 class AppodLogo extends StatelessWidget {
-  final Color? color;
-  const AppodLogo({super.key, this.color});
+  const AppodLogo({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final tint = color ?? Theme.of(context).colorScheme.primary;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text('APPOD', style: TextStyle(fontFamily: 'Nasa', fontSize: 24, color: tint)),
-        const SizedBox(width: 8),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 3),
-          child: SvgPicture.asset('assets/Appod.svg', height: 17, semanticsLabel: 'APPOD', colorFilter: ColorFilter.mode(tint, BlendMode.srcIn)),
-        ),
-      ],
+    final desktop = context.isDesktop;
+    return BrandLockup(
+      markSize: desktop ? 34 : 30,
+      wordmarkSize: desktop ? 23 : 21,
+      spacing: 6,
+      color: context.tokens.text,
     );
   }
 }
 
 class _NavItem {
   final String label;
-  final IconData icon;
-  final IconData selectedIcon;
-  const _NavItem(this.label, this.icon, this.selectedIcon);
+  final AppGlyph glyph;
+  const _NavItem(this.label, this.glyph);
 }
 
-class _Tab extends StatelessWidget {
-  final _NavItem item;
-  final bool selected;
-  final bool labeled;
-  final VoidCallback onTap;
-  const _Tab({required this.item, required this.selected, required this.labeled, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final color = selected ? scheme.onPrimary : scheme.onSurface;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: item.label,
-      excludeSemantics: true,
-      onTap: onTap,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppTheme.radiusPill),
-        onTap: () {
-          HapticFeedback.selectionClick();
-          onTap();
-        },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 240),
-          curve: Curves.easeOutCubic,
-          height: 48,
-          constraints: const BoxConstraints(minWidth: 56),
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(AppTheme.radiusPill), color: selected ? scheme.primary : Colors.transparent),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(selected ? item.selectedIcon : item.icon, color: color, size: 22),
-              AnimatedSize(
-                duration: const Duration(milliseconds: 240),
-                curve: Curves.easeOutCubic,
-                child: labeled
-                    ? Padding(
-                        padding: const EdgeInsets.only(left: 8),
-                        child: Text(item.label, style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 13)),
-                      )
-                    : const SizedBox.shrink(),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The phone dock: every tab named, and a lit capsule that glides to the one
-/// in use, stretching a little in flight like a drop of liquid. Each tab is its
-/// own route, so the dock remembers where the capsule was and slides it over
-/// from there when the next tab appears.
-class _Dock extends StatefulWidget {
+/// Desktop frosted-glass architectural masthead (`60px` height).
+class _EditorialMasthead extends StatelessWidget {
   final List<_NavItem> items;
   final int currentIndex;
   final ValueChanged<int> onTap;
-  const _Dock({required this.items, required this.currentIndex, required this.onTap});
+  final String todayLabel;
 
-  @override
-  State<_Dock> createState() => _DockState();
-}
-
-class _DockState extends State<_Dock> {
-  static int _shown = 0;
-  static const _itemWidth = 82.0;
-  static const _itemHeight = 54.0;
-  static const _pad = 5.0;
-  late final double _from;
-
-  @override
-  void initState() {
-    super.initState();
-    _from = _shown.toDouble();
-    _shown = widget.currentIndex;
-  }
+  const _EditorialMasthead({
+    required this.items,
+    required this.currentIndex,
+    required this.onTap,
+    required this.todayLabel,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final dark = scheme.brightness == Brightness.dark;
-    final count = widget.items.length;
-    final radius = BorderRadius.circular(AppTheme.radiusPill);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        boxShadow: [
-          // A tight contact shadow and a wide soft one, like a real object.
-          BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.35 : 0.10), blurRadius: 6, offset: const Offset(0, 2)),
-          BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.40 : 0.14), blurRadius: 36, offset: const Offset(0, 16)),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-          child: CustomPaint(
-            foregroundPainter: _RimPainter(dark: dark),
-            child: Container(
-              width: count * _itemWidth + 2 * _pad,
-              height: _itemHeight + 2 * _pad,
-              padding: const EdgeInsets.all(_pad),
-              color: dark ? const Color(0xFF1B1F27).withValues(alpha: 0.62) : Colors.white.withValues(alpha: 0.70),
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(begin: _from, end: widget.currentIndex.toDouble()),
-                duration: reduceMotion(context) ? Duration.zero : const Duration(milliseconds: 420),
-                curve: const Cubic(0.23, 1, 0.32, 1),
-                builder: (context, at, _) {
-                  // How far through the move: 0 at rest, 1 halfway.
-                  final travel = (_from - widget.currentIndex).abs() < 0.01 ? 0.0 : sin(pi * ((at - _from) / (widget.currentIndex - _from)).clamp(0.0, 1.0));
-                  final stretch = 16 * travel;
-                  return Stack(
-                    children: [
-                      Positioned(
-                        left: at * _itemWidth - stretch / 2,
-                        top: 2 * travel,
-                        width: _itemWidth + stretch,
-                        height: _itemHeight - 4 * travel,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            borderRadius: radius,
-                            color: dark ? Colors.white.withValues(alpha: 0.10) : Colors.black.withValues(alpha: 0.055),
-                            border: Border.all(color: (dark ? Colors.white : Colors.black).withValues(alpha: dark ? 0.10 : 0.05)),
+    final tokens = context.tokens;
+    final dark = tokens.brightness == Brightness.dark;
+    final padding = MediaQuery.of(context).padding;
+
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+        child: Container(
+          decoration: BoxDecoration(
+            color: tokens.background.withValues(alpha: dark ? 0.76 : 0.92),
+            border: Border(bottom: BorderSide(color: tokens.border)),
+          ),
+          padding: EdgeInsets.only(top: padding.top),
+          child: SizedBox(
+            height: Layout._headerHeight,
+            child: PageBody(
+              child: SizedBox(
+                height: Layout._headerHeight,
+                child: Row(
+                  children: [
+                    currentIndex == 0
+                        ? const AppodLogo()
+                        : Semantics(
+                            button: true,
+                            label: todayLabel,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+                              onTap: () => onTap(0),
+                              child: const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                                child: AppodLogo(),
+                              ),
+                            ),
+                          ),
+                    if (context.screenWidth >= 1024) ...[
+                      const SizedBox(width: 18),
+                      Container(width: 1, height: 16, color: tokens.border),
+                      const SizedBox(width: 18),
+                      Expanded(
+                        child: Text(
+                          'APOD ARCHIVE · 1995—2026',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.monoStyle(
+                            context,
+                            size: 10.5,
+                            color: tokens.textMuted,
+                            letterSpacing: 1.4,
                           ),
                         ),
                       ),
-                      Row(
-                        children: [
-                          for (var i = 0; i < count; i++)
-                            _DockItem(
-                              item: widget.items[i],
-                              // 1 under the capsule, fading to 0 a tab away.
-                              lit: (1 - (at - i).abs()).clamp(0.0, 1.0),
-                              selected: i == widget.currentIndex,
-                              width: _itemWidth,
-                              height: _itemHeight,
-                              onTap: () {
-                                HapticFeedback.selectionClick();
-                                widget.onTap(i);
-                              },
+                      const SizedBox(width: 16),
+                    ] else
+                      const Spacer(),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = 0; i < items.length; i++)
+                          Padding(
+                            padding: EdgeInsets.only(left: i == 0 ? 0 : 8),
+                            child: _TopNavLink(
+                              ordinal: '0${i + 1}',
+                              label: items[i].label,
+                              selected: i == currentIndex,
+                              onTap: () => onTap(i),
                             ),
-                        ],
-                      ),
-                    ],
-                  );
-                },
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -290,93 +353,314 @@ class _DockState extends State<_Dock> {
   }
 }
 
-/// A hairline rim, bright along the top where light would catch the glass and
-/// fading toward the bottom.
-class _RimPainter extends CustomPainter {
-  final bool dark;
-  const _RimPainter({required this.dark});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final rrect = RRect.fromRectAndRadius(rect.deflate(0.5), Radius.circular(size.height / 2));
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: dark
-            ? [Colors.white.withValues(alpha: 0.22), Colors.white.withValues(alpha: 0.04)]
-            : [Colors.white, Colors.black.withValues(alpha: 0.08)],
-      ).createShader(rect);
-    canvas.drawRRect(rrect, paint);
-  }
-
-  @override
-  bool shouldRepaint(_RimPainter old) => old.dark != dark;
-}
-
-class _DockItem extends StatefulWidget {
-  final _NavItem item;
-  final double lit;
+/// Architectural desktop nav link with JetBrainsMono ordinal prefix and Cobalt laser underline.
+class _TopNavLink extends StatefulWidget {
+  final String ordinal;
+  final String label;
   final bool selected;
-  final double width;
-  final double height;
   final VoidCallback onTap;
-  const _DockItem({required this.item, required this.lit, required this.selected, required this.width, required this.height, required this.onTap});
+  const _TopNavLink({
+    required this.ordinal,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
 
   @override
-  State<_DockItem> createState() => _DockItemState();
+  State<_TopNavLink> createState() => _TopNavLinkState();
 }
 
-class _DockItemState extends State<_DockItem> {
-  bool _pressed = false;
-
-  void _press(bool down) {
-    if (_pressed != down) setState(() => _pressed = down);
-  }
+class _TopNavLinkState extends State<_TopNavLink> {
+  bool _hovered = false;
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final lit = widget.lit;
-    final color = Color.lerp(scheme.onSurface.withValues(alpha: 0.62), scheme.primary, lit)!;
+    final tokens = context.tokens;
+    final calm = reduceMotion(context);
+    final selected = widget.selected;
+    final color = selected || _hovered ? tokens.text : tokens.textMuted;
+
     return Semantics(
       button: true,
-      selected: widget.selected,
+      selected: selected,
+      label: widget.label,
+      excludeSemantics: true,
+      onTap: widget.onTap,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+          hoverColor: Colors.transparent,
+          focusColor: Colors.transparent,
+          splashFactory: NoSplash.splashFactory,
+          onHover: (v) => setState(() => _hovered = v),
+          onFocusChange: (v) => setState(() => _focused = v),
+          onTap: () {
+            HapticFeedback.selectionClick();
+            widget.onTap();
+          },
+          child: Container(
+            constraints: const BoxConstraints(minWidth: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                AnimatedContainer(
+                  duration: calm ? Duration.zero : AppMotion.micro,
+                  curve: AppMotion.orbitalCurve,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: !selected && _hovered
+                        ? tokens.surfaceRaised.withValues(alpha: 0.50)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+                  ),
+                  foregroundDecoration: _focused
+                      ? BoxDecoration(
+                          border: Border.all(color: tokens.focus, width: 1.5),
+                          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+                        )
+                      : null,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Text(
+                        widget.ordinal,
+                        style: AppTheme.monoStyle(
+                          context,
+                          size: 10.0,
+                          weight: FontWeight.w500,
+                          letterSpacing: 0.6,
+                          color: tokens.textMuted,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        widget.label,
+                        style: TextStyle(
+                          fontFamily: AppTheme.fontUI,
+                          fontSize: 13.5,
+                          fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                          letterSpacing: 0.05,
+                          color: color,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  bottom: 0,
+                  height: 2,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final maxWidth = constraints.maxWidth;
+                      final tickWidth = selected
+                          ? maxWidth
+                          : _hovered
+                              ? min(18.0, maxWidth)
+                              : 0.0;
+                      final tickColor = selected
+                          ? tokens.accentLabel
+                          : _hovered
+                              ? tokens.accentLabel.withValues(alpha: 0.42)
+                              : Colors.transparent;
+                      return Center(
+                        child: AnimatedContainer(
+                          duration: calm ? Duration.zero : AppMotion.micro,
+                          curve: AppMotion.orbitalCurve,
+                          width: tickWidth,
+                          height: 2,
+                          color: tickColor,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Full-width architectural mobile bottom navigation bar (`54px` height, top-edge Cobalt meridian needle).
+class _FlushMobileBar extends StatelessWidget {
+  final List<_NavItem> items;
+  final int currentIndex;
+  final ValueChanged<int> onTap;
+  const _FlushMobileBar({
+    required this.items,
+    required this.currentIndex,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    final bottomPadding = MediaQuery.of(context).padding.bottom;
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 2.2);
+    final barHeight = max(54.0, 34.0 + 13.0 * textScale);
+
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: Container(
+          decoration: BoxDecoration(
+            color: tokens.background.withValues(alpha: 0.94),
+            border: Border(
+              top: BorderSide(color: tokens.border),
+            ),
+          ),
+          padding: EdgeInsets.only(bottom: bottomPadding),
+          child: SizedBox(
+            height: barHeight,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < items.length; i++)
+                      Expanded(
+                        child: _FlushTabItem(
+                          item: items[i],
+                          selected: i == currentIndex,
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            onTap(i);
+                          },
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FlushTabItem extends StatefulWidget {
+  final _NavItem item;
+  final bool selected;
+  final VoidCallback onTap;
+  const _FlushTabItem({
+    required this.item,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  State<_FlushTabItem> createState() => _FlushTabItemState();
+}
+
+class _FlushTabItemState extends State<_FlushTabItem> {
+  bool _focused = false;
+  bool _hovered = false;
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    final calm = reduceMotion(context);
+    final selected = widget.selected;
+    final fgColor = selected
+        ? tokens.text
+        : _hovered
+            ? tokens.text.withValues(alpha: 0.88)
+            : tokens.textSubtle;
+
+    return Semantics(
+      button: true,
+      selected: selected,
       label: widget.item.label,
       excludeSemantics: true,
       onTap: widget.onTap,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: (_) => _press(true),
-          onTapCancel: () => _press(false),
-          onTapUp: (_) => _press(false),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          hoverColor: Colors.transparent,
+          focusColor: Colors.transparent,
+          splashFactory: NoSplash.splashFactory,
+          onHover: (v) => setState(() => _hovered = v),
+          onHighlightChanged: (v) => setState(() => _pressed = v),
+          onFocusChange: (v) => setState(() => _focused = v),
           onTap: widget.onTap,
-          child: AnimatedScale(
-            // Feedback on press-in, not on release.
-            scale: _pressed ? 0.9 : 1,
-            duration: const Duration(milliseconds: 120),
-            curve: Curves.easeOut,
-            child: SizedBox(
-              width: widget.width,
-              height: widget.height,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(lit > 0.5 ? widget.item.selectedIcon : widget.item.icon, color: color, size: 23),
-                  const SizedBox(height: 2),
-                  Text(
-                    widget.item.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: color, fontSize: 10.5, fontWeight: lit > 0.5 ? FontWeight.w700 : FontWeight.w500, letterSpacing: 0.15, height: 1.2),
+          child: Container(
+            foregroundDecoration: _focused
+                ? BoxDecoration(
+                    border: Border.all(color: tokens.focus, width: 1.5),
+                  )
+                : null,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Positioned.fill(
+                  child: AnimatedContainer(
+                    duration: calm ? Duration.zero : AppMotion.micro,
+                    curve: AppMotion.orbitalCurve,
+                    color: _hovered
+                        ? tokens.surfaceRaised.withValues(alpha: 0.36)
+                        : Colors.transparent,
                   ),
-                ],
-              ),
+                ),
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: 2,
+                  child: Center(
+                    child: AnimatedContainer(
+                      duration: calm ? Duration.zero : AppMotion.micro,
+                      curve: AppMotion.orbitalCurve,
+                      width: selected ? 28 : 0,
+                      height: 2,
+                      color: selected ? tokens.accentLabel : Colors.transparent,
+                    ),
+                  ),
+                ),
+                AnimatedScale(
+                  scale: _pressed && !calm ? 0.94 : 1.0,
+                  duration: AppMotion.micro,
+                  curve: AppMotion.orbitalCurve,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AppIconGlyph(
+                          widget.item.glyph,
+                          color: fgColor,
+                          size: 18,
+                          strokeWidth: selected ? 1.85 : 1.55,
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          widget.item.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.monoStyle(
+                            context,
+                            size: 10.0,
+                            weight: selected ? FontWeight.w600 : FontWeight.w500,
+                            letterSpacing: 0.4,
+                            color: fgColor,
+                          ).copyWith(height: 1.15),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
